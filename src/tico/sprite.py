@@ -26,6 +26,7 @@ BELLY = QColor("#d6d6d6")
 PINK = QColor("#f4a6b8")
 EYE = QColor("#222222")
 OUTLINE = QColor("#555555")
+CHEESE = QColor("#ffd54a")
 
 
 def _round_pen(color: QColor, width: float) -> QPen:
@@ -58,7 +59,13 @@ def draw_tico(p: QPainter, state: State, direction: int, t: float) -> None:
         bob = -abs(math.sin(t * 12)) * 8
     elif state is State.DRAGGED:
         bob = math.sin(t * 20) * 2
+    elif state is State.EAT:
+        bob = abs(math.sin(t * 16)) * 1.5  # mastigando
     p.translate(0, bob)
+
+    # Espreguiçar: as patas da frente esticam e o corpo alonga.
+    stretch = abs(math.sin(t * 2.5)) if state is State.STRETCH else 0.0
+    jumping = state is State.JUMP
 
     pen = QPen(OUTLINE, 1.5)
     p.setPen(pen)
@@ -77,11 +84,15 @@ def draw_tico(p: QPainter, state: State, direction: int, t: float) -> None:
     p.setBrush(QBrush(PINK))
     for i, lx in enumerate((34, 46, 66, 78)):
         offset = step if i % 2 == 0 else -step
+        if i >= 2:
+            offset += stretch * 12  # patas da frente esticadas
+        if jumping:
+            offset += 6 if i >= 2 else -6  # patas abertas no ar
         p.drawEllipse(QRectF(lx + offset - 4, 64, 9, 6))
 
     # Corpo
     p.setBrush(QBrush(BODY))
-    p.drawEllipse(QRectF(20, 30, 70, 38))
+    p.drawEllipse(QRectF(20, 30 + stretch * 4, 70 + stretch * 6, 38 - stretch * 4))
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QBrush(BELLY))
     p.drawEllipse(QRectF(40, 48, 40, 18))
@@ -103,16 +114,33 @@ def draw_tico(p: QPainter, state: State, direction: int, t: float) -> None:
         p.drawEllipse(QRectF(ex + 5, ey + 5, 12, 12))
 
     _draw_face(p, state, t)
+    if state is State.EAT:
+        _draw_cheese(p)
     p.restore()
+
+
+def _draw_cheese(p: QPainter) -> None:
+    """Um pedaço de queijo segurado na frente da boca."""
+    wedge = QPainterPath(QPointF(97, 62))
+    wedge.lineTo(QPointF(122, 62))
+    wedge.lineTo(QPointF(122, 45))
+    wedge.closeSubpath()
+    p.setPen(QPen(CHEESE.darker(130), 1.2))
+    p.setBrush(QBrush(CHEESE))
+    p.drawPath(wedge)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QBrush(CHEESE.darker(115)))
+    for hx, hy, r in ((115, 57, 2.5), (119, 51, 1.5), (109, 59.5, 1.5)):
+        p.drawEllipse(QPointF(hx, hy), r, r)
 
 
 def _draw_face(p: QPainter, state: State, t: float) -> None:
     eye_x, eye_y = 88, 34
     p.setPen(_round_pen(EYE, 2))
 
-    if state is State.SLEEP:
+    if state in (State.SLEEP, State.STRETCH):
         p.drawLine(QPointF(eye_x - 3, eye_y + 2), QPointF(eye_x + 3, eye_y + 2))
-    elif state is State.HAPPY:
+    elif state in (State.HAPPY, State.EAT, State.JUMP):
         path = QPainterPath(QPointF(eye_x - 4, eye_y + 3))
         path.quadTo(QPointF(eye_x, eye_y - 3), QPointF(eye_x + 4, eye_y + 3))
         p.setBrush(Qt.BrushStyle.NoBrush)

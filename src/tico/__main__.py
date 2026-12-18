@@ -16,7 +16,7 @@ def main() -> int:
 
     tico = TicoWindow()
     tico.show()
-    tico.brain.say("Oi! Eu sou o Tico!", seconds=3.5)
+    tico.brain.say(tico.brain.greeting(), seconds=3.5)
     return app.exec()
 
 
