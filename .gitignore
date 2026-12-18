@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Dados locais do Tico (memória, configurações, chaves)
+.env
+*.sqlite3
+tico_data/
+
+# Sistemas e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
