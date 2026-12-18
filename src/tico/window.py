@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 
-from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QCursor, QGuiApplication, QPainter
-from PySide6.QtWidgets import QMenu, QWidget
+from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu, QWidget
 
 from .brain import Brain, State
+from .chat import ChatReply, TicoChat, make_client
+from .chat_window import ChatWindow
+from .config import Config
 from .sprite import BUBBLE_H, SPRITE_H, SPRITE_W, draw_bubble, draw_tico
 
 FPS = 30
@@ -16,10 +20,24 @@ FPS = 30
 CURIOUS_RADIUS = 120
 # Quanto o mouse precisa se mover para um clique virar "arrastar".
 DRAG_THRESHOLD = 5
+# Tamanho máximo da fala no balãozinho (o resto aparece na caixa de conversa).
+BUBBLE_MAX_CHARS = 24
+
+
+def short(text: str, limit: int = BUBBLE_MAX_CHARS) -> str:
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
 class TicoWindow(QWidget):
-    def __init__(self, brain: Brain | None = None) -> None:
+    # Emitido (da thread da IA) quando a resposta chega.
+    reply_ready = Signal(object)
+
+    def __init__(
+        self,
+        brain: Brain | None = None,
+        config: Config | None = None,
+        chat: TicoChat | None = None,
+    ) -> None:
         super().__init__()
         self.setWindowTitle("Tico")
         self.setWindowFlags(
@@ -32,6 +50,13 @@ class TicoWindow(QWidget):
 
         min_x, max_x, floor_y = self._screen_bounds()
         self.brain = brain or Brain(min_x=min_x, max_x=max_x, floor_y=floor_y)
+        self.config = config or Config.load()
+        self.chat = chat or self._make_chat()
+
+        self.chat_window = ChatWindow()
+        self.chat_window.message_sent.connect(self._on_message)
+        self.reply_ready.connect(self._on_reply)
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="tico-ia")
 
         self._press_pos: QPoint | None = None
         self._grab_offset = QPoint()
@@ -60,6 +85,9 @@ class TicoWindow(QWidget):
         self.brain.update(dt)
         self.setToolTip(self.mood_text())
         self._sync_position()
+        self.brain.stay_still = self.chat_window.isVisible()
+        if self.chat_window.isVisible():
+            self.chat_window.place_above(self.pos(), self.width())
         self.update()
 
     def mood_text(self) -> str:
@@ -92,6 +120,75 @@ class TicoWindow(QWidget):
 
     def _on_screen_changed(self) -> None:
         self.brain.set_bounds(*self._screen_bounds())
+
+    # ---------------------------------------------------------- conversa
+    def _make_chat(self) -> TicoChat:
+        return TicoChat(
+            client=make_client(self.config.api_key),
+            model=self.config.model,
+            user_name=self.config.user_name,
+        )
+
+    def open_chat(self) -> None:
+        self.chat_window.place_above(self.pos(), self.width())
+        self.chat_window.open()
+        if not self.chat_window.history.toPlainText():
+            hello = "Oi! Do que vamos falar?"
+            if not self.chat.online:
+                hello += " (Pra eu responder de verdade, configure a IA no menu.)"
+            self.chat_window.add_tico(hello)
+
+    def _on_message(self, text: str) -> None:
+        self.chat_window.set_waiting(True)
+        self.brain.express(State.CURIOUS, speech="Hmm...")
+        future = self._executor.submit(self.chat.reply, text, self.brain)
+        future.add_done_callback(self._emit_reply)
+
+    def _emit_reply(self, future: Future) -> None:
+        # Roda na thread da IA: o sinal leva o resultado para a thread da janela.
+        try:
+            reply = future.result()
+        except Exception:  # noqa: BLE001
+            reply = ChatReply("Ops, me perdi...", "sonolento")
+        self.reply_ready.emit(reply)
+
+    def _on_reply(self, reply: ChatReply) -> None:
+        self.chat_window.set_waiting(False)
+        self.chat_window.add_tico(reply.text)
+        if reply.state is not None:
+            self.brain.express(reply.state, speech=short(reply.text))
+        self.brain.say(short(reply.text), seconds=6)
+
+    def configure_ai(self) -> None:
+        key, ok = QInputDialog.getText(
+            self,
+            "Configurar a IA do Tico",
+            "Cole sua chave de API da Anthropic (fica salva só neste computador,\n"
+            "em ~/.tico/config.json). Deixe vazio para o Tico ficar offline.",
+            QLineEdit.EchoMode.Password,
+            self.config.api_key,
+        )
+        if not ok:
+            return
+        name, ok = QInputDialog.getText(
+            self,
+            "Configurar a IA do Tico",
+            "Como o Tico deve te chamar?",
+            text=self.config.user_name,
+        )
+        self.config.api_key = key.strip()
+        if ok:
+            self.config.user_name = name.strip()
+        self.config.save()
+        self.chat = self._make_chat()
+        self.brain.express(
+            State.HAPPY,
+            speech="Agora eu sei falar!" if self.chat.online else "Fico offline, então.",
+        )
+
+    def quit(self) -> None:
+        self._executor.shutdown(wait=False, cancel_futures=True)
+        QApplication.quit()
 
     # ---------------------------------------------------------- desenho
     def paintEvent(self, event) -> None:  # noqa: N802 (nome do Qt)
@@ -133,6 +230,10 @@ class TicoWindow(QWidget):
         self._press_pos = None
         self._dragging = False
 
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.open_chat()
+
     def contextMenuEvent(self, event) -> None:  # noqa: N802
         menu = QMenu(self)
         sleep = QAction("Dormir", menu)
@@ -141,10 +242,16 @@ class TicoWindow(QWidget):
         wake.triggered.connect(self.brain.wake_up)
         feed = QAction("Dar queijo 🧀", menu)
         feed.triggered.connect(self.brain.feed)
+        talk = QAction("Conversar 💬", menu)
+        talk.triggered.connect(self.open_chat)
+        setup = QAction("Configurar IA…", menu)
+        setup.triggered.connect(self.configure_ai)
         quit_ = QAction("Sair", menu)
-        quit_.triggered.connect(self.close)
+        quit_.triggered.connect(self.quit)
+        menu.addAction(talk)
         menu.addAction(feed)
         menu.addAction(wake if self.brain.state is State.SLEEP else sleep)
         menu.addSeparator()
+        menu.addAction(setup)
         menu.addAction(quit_)
         menu.exec(event.globalPos())

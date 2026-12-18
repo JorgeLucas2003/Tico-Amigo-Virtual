@@ -30,11 +30,35 @@ def test_draws_every_state(app, state, direction) -> None:
     p.end()
 
 
-def test_window_ticks(app) -> None:
+def test_window_ticks(app, tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("TICO_HOME", str(tmp_path))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     w = TicoWindow()
     w.show()
     for _ in range(10):
         w._tick()
     w.brain.on_click()
     w._tick()
+    w.close()
+
+
+def test_chat_window_offline_roundtrip(app, tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("TICO_HOME", str(tmp_path))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    w = TicoWindow()
+    w.show()
+    w.open_chat()
+    assert w.chat_window.isVisible()
+    w._tick()
+    assert w.brain.stay_still
+    w.chat_window.input.setText("oi Tico")
+    w.chat_window._send()
+    w._executor.shutdown(wait=True)
+    for _ in range(20):
+        app.processEvents()
+    text = w.chat_window.history.toPlainText()
+    assert "oi Tico" in text
+    assert text.count("Tico:") >= 2  # saudação + resposta
+    assert w.chat_window.input.isEnabled()
+    w.chat_window.hide()
     w.close()
