@@ -1,0 +1,24 @@
+"""Ponto de entrada: ``python -m tico`` ou o comando ``tico``."""
+
+from __future__ import annotations
+
+import sys
+
+
+def main() -> int:
+    from PySide6.QtWidgets import QApplication
+
+    from .window import TicoWindow
+
+    app = QApplication(sys.argv)
+    app.setApplicationName("Tico")
+    app.setQuitOnLastWindowClosed(True)
+
+    tico = TicoWindow()
+    tico.show()
+    tico.brain.say("Oi! Eu sou o Tico!", seconds=3.5)
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

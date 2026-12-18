@@ -35,9 +35,10 @@ Ele será desenvolvido para se movimentar pela tela, reagir aos cliques, convers
 
 ## 🛠️ Tecnologias
 
-- Python
+- Python 3.10+
+- PySide6 (Qt) para a janela e as animações
+- pytest e ruff para testes e qualidade de código
 - Git e GitHub
-- Bibliotecas de interface gráfica e animação
 - Inteligência artificial
 
 ## 🌎 Projeto Open Source
@@ -48,13 +49,58 @@ Qualquer pessoa poderá acompanhar sua evolução, estudar seu funcionamento, su
 
 ## 🚧 Status do projeto
 
-**Em desenvolvimento — primeira versão em construção!**
+**v0.1 — o Tico já anda pela tela!**
 
-As primeiras etapas serão criar o mascote visual, sua janela na área de trabalho, os movimentos e as reações aos cliques.
+![Os humores do Tico](docs/estados.png)
+
+O que já funciona:
+
+- Janela transparente, sem borda e sempre por cima das outras.
+- O Tico anda pelo "chão" da tela (logo acima da barra de tarefas), para, fica curioso quando o cursor chega perto e dorme quando cansa.
+- Clique nele: ele fica feliz. Clique demais: ele fica irritado. Acordar ele também irrita! 😤
+- Arraste ele com o mouse: ao soltar, ele cai de volta no chão.
+- Balão de fala com frases curtas.
+- Botão direito: menu com Dormir/Acordar e Sair.
+
+## ▶️ Como rodar
+
+Precisa de Python 3.10 ou mais novo.
+
+```bash
+git clone https://github.com/JorgeLucas2003/Tico-Amigo-Virtual.git
+cd Tico-Amigo-Virtual
+python -m venv .venv
+# Windows: .venv\Scripts\activate   |   Linux/Mac: source .venv/bin/activate
+pip install -e ".[dev]"
+tico            # ou: python -m tico   ou: python src/main.py
+```
+
+Para rodar os testes: `pytest`. Para checar o estilo do código: `ruff check . && ruff format --check .`
+
+## 🗂️ Estrutura do código
+
+```
+src/tico/
+├── brain.py     # cérebro: estados, humor e movimento (Python puro, testável)
+├── sprite.py    # desenho do ratinho e do balão de fala (QPainter)
+├── window.py    # janela transparente, mouse e loop de animação (PySide6)
+└── __main__.py  # ponto de entrada
+tests/           # testes automáticos (pytest)
+```
+
+A regra principal: **a personalidade fica no `brain.py`, sem nada de interface**. A janela só lê o estado do cérebro e desenha. Assim dá para evoluir o comportamento (e no futuro ligar IA e memória) com testes, sem abrir janela nenhuma.
+
+## 🗺️ Próximos passos
+
+1. **Personalidade:** mais estados e animações (comer, se espreguiçar, pular), humor que muda ao longo do dia.
+2. **Conversa:** caixa de texto para falar com o Tico usando IA, com a chave de API do próprio usuário.
+3. **Memória:** guardar localmente (SQLite) o que o Tico aprende, com opção de ver e apagar tudo.
+4. **Visual:** trocar o desenho por sprites em pixel art feitos pela comunidade.
+5. **Distribuição:** instalador para Windows, Mac e Linux.
 
 ## 🤝 Como contribuir
 
-Ideias, sugestões, relatos de problemas e contribuições de código são bem-vindos!
+Ideias, sugestões, relatos de problemas e contribuições de código são bem-vindos! Veja o [guia de contribuição](CONTRIBUTING.md).
 
 ## 🔒 Privacidade
 
@@ -65,3 +111,7 @@ A privacidade será considerada desde o início. O usuário terá controle sobre
 Criar mais do que um assistente: um companheiro virtual divertido, acessível e personalizável, que evolua junto com seus usuários.
 
 **O Tico está apenas começando — e você pode fazer parte dessa história!** 🚀
+
+## 📄 Licença
+
+[MIT](LICENSE): use, estude, modifique e distribua à vontade.
