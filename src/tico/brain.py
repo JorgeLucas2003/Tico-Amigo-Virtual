@@ -141,6 +141,7 @@ class Brain:
     direction: int = 1  # 1 = direita, -1 = esquerda
     mood: Mood = field(default_factory=Mood)
     speech: str | None = None
+    stay_still: bool = False  # ex.: enquanto conversa, ele não sai andando
 
     _timer: float = 0.0
     _speech_timer: float = 0.0
@@ -245,6 +246,19 @@ class Brain:
         if self.state in (State.IDLE, State.WALK) and self.rng.random() < 0.5:
             self._enter(State.CURIOUS)
 
+    def express(self, state: State, speech: str | None = None) -> None:
+        """Mostra uma emoção vinda de fora (ex.: da conversa com a IA)."""
+        if self.state in AIRBORNE:
+            if speech:
+                self.say(speech)
+            return
+        if state is State.HAPPY:
+            self.mood.happiness += 0.05
+        elif state is State.ANNOYED:
+            self.mood.annoyance += 0.1
+        self.mood.clamp()
+        self._enter(state, speech=speech)
+
     def sleep(self) -> None:
         """Manda o Tico dormir (ex.: pelo menu)."""
         if self.state not in AIRBORNE:
@@ -326,6 +340,8 @@ class Brain:
         self._enter(choice, speech=speech)
 
     def _walk(self, dt: float) -> None:
+        if self.stay_still:
+            return
         self.x += self.direction * self.walk_speed * dt
         if self.x <= self.min_x:
             self.x, self.direction = self.min_x, 1

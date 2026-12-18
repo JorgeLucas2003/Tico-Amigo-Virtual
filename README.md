@@ -49,7 +49,7 @@ Qualquer pessoa poderá acompanhar sua evolução, estudar seu funcionamento, su
 
 ## 🚧 Status do projeto
 
-**v0.2 — o Tico já anda pela tela e tem personalidade!**
+**v0.3 — o Tico já anda pela tela, tem personalidade e conversa com você!**
 
 ![Os humores do Tico](docs/estados.png)
 
@@ -62,7 +62,10 @@ O que já funciona:
 - Clique nele: ele fica feliz. Clique demais, acorde ele ou atrapalhe a comida: ele fica irritado! 😤
 - Arraste ele com o mouse: ao soltar, ele cai de volta no chão.
 - Passe o mouse por cima para ver o humor dele (energia, fome, felicidade, irritação).
-- Botão direito: menu com Dar queijo 🧀, Dormir/Acordar e Sair.
+- **Conversa com IA:** clique duas vezes no Tico (ou botão direito → Conversar 💬) e escreva. Ele responde com a personalidade e o humor do momento, e a emoção da resposta aparece na animação (fica feliz, pula, resmunga...).
+- Botão direito: menu com Conversar 💬, Dar queijo 🧀, Dormir/Acordar, Configurar IA… e Sair.
+
+![Conversando com o Tico](docs/conversa.png)
 
 ## ▶️ Como rodar
 
@@ -77,6 +80,17 @@ pip install -e ".[dev]"
 tico            # ou: python -m tico   ou: python src/main.py
 ```
 
+### 🧠 Ligando a IA
+
+O Tico conversa usando a API do Claude, da Anthropic. Sem configurar nada, ele funciona offline com frases prontas. Para ele conversar de verdade, escolha uma das opções:
+
+1. **No próprio Tico:** botão direito → **Configurar IA…** e cole sua chave de API (crie uma em [platform.claude.com](https://platform.claude.com/)). Ela fica salva só no seu computador, em `~/.tico/config.json`.
+2. **Para quem desenvolve:** faça login com `ant auth login` (CLI da Anthropic, sem precisar criar chave) ou defina a variável `ANTHROPIC_API_KEY`.
+
+O modelo padrão é o `claude-opus-5-5`, com esforço baixo para respostas rápidas. Dá para trocar editando `"model"` no `config.json`. Se o modelo recusar alguma mensagem, a API tenta automaticamente com outro modelo recomendado (fallback do servidor).
+
+O uso da API é cobrado pela Anthropic na conta de quem configurou a chave.
+
 Para rodar os testes: `pytest`. Para checar o estilo do código: `ruff check . && ruff format --check .`
 
 ## 🗂️ Estrutura do código
@@ -86,6 +100,9 @@ src/tico/
 ├── brain.py     # cérebro: estados, humor e movimento (Python puro, testável)
 ├── sprite.py    # desenho do ratinho e do balão de fala (QPainter)
 ├── window.py    # janela transparente, mouse e loop de animação (PySide6)
+├── chat.py      # conversa com a IA (Python puro, testável com cliente falso)
+├── chat_window.py # caixinha de conversa
+├── config.py    # configurações locais (~/.tico/config.json)
 └── __main__.py  # ponto de entrada
 tests/           # testes automáticos (pytest)
 ```
@@ -94,10 +111,9 @@ A regra principal: **a personalidade fica no `brain.py`, sem nada de interface**
 
 ## 🗺️ Próximos passos
 
-1. **Conversa:** caixa de texto para falar com o Tico usando IA, com a chave de API do próprio usuário.
-2. **Memória:** guardar localmente (SQLite) o que o Tico aprende, com opção de ver e apagar tudo.
-3. **Visual:** trocar o desenho por sprites em pixel art feitos pela comunidade.
-4. **Distribuição:** instalador para Windows, Mac e Linux.
+1. **Memória:** guardar localmente (SQLite) o que o Tico aprende, com opção de ver e apagar tudo.
+2. **Visual:** trocar o desenho por sprites em pixel art feitos pela comunidade.
+3. **Distribuição:** instalador para Windows, Mac e Linux.
 
 ## 🤝 Como contribuir
 
@@ -105,7 +121,9 @@ Ideias, sugestões, relatos de problemas e contribuições de código são bem-v
 
 ## 🔒 Privacidade
 
-A privacidade será considerada desde o início. O usuário terá controle sobre as informações armazenadas e as permissões concedidas ao Tico.
+A privacidade é considerada desde o início. O usuário terá controle sobre as informações armazenadas e as permissões concedidas ao Tico.
+
+Hoje: as mensagens da conversa só saem do computador quando você configura a IA, e vão direto para a API da Anthropic. A chave fica só no seu computador. O histórico da conversa fica só na memória enquanto o Tico está aberto.
 
 ## ❤️ Nossa missão
 

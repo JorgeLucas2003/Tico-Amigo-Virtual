@@ -27,6 +27,7 @@ A checagem automática (GitHub Actions) roda esses mesmos comandos em todo PR.
 - **Comportamento e personalidade** → `src/tico/brain.py`. É Python puro, sem interface: toda mudança aqui deve vir com um teste em `tests/test_brain.py`.
 - **Aparência** → `src/tico/sprite.py`.
 - **Janela, mouse e menu** → `src/tico/window.py`.
+- **Conversa com IA** → `src/tico/chat.py` (prompt de personalidade, emoções). Os testes usam um cliente falso: ninguém precisa de chave de API para contribuir.
 
 ## Boas práticas
 
