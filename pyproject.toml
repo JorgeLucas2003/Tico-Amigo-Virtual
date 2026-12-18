@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tico"
-version = "0.1.0"
+version = "0.2.0"
 description = "Tico, um ratinho virtual open source que vive na sua área de trabalho."
 readme = "README.md"
 license = { text = "MIT" }

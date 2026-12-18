@@ -58,8 +58,17 @@ class TicoWindow(QWidget):
 
         self._check_cursor()
         self.brain.update(dt)
+        self.setToolTip(self.mood_text())
         self._sync_position()
         self.update()
+
+    def mood_text(self) -> str:
+        m = self.brain.mood
+        return (
+            f"Tico está {self.brain.state.value}\n"
+            f"Energia: {m.energy:.0%}  Fome: {m.hunger:.0%}\n"
+            f"Felicidade: {m.happiness:.0%}  Irritação: {m.annoyance:.0%}"
+        )
 
     def _check_cursor(self) -> None:
         center = self.geometry().center()
@@ -130,8 +139,11 @@ class TicoWindow(QWidget):
         sleep.triggered.connect(self.brain.sleep)
         wake = QAction("Acordar", menu)
         wake.triggered.connect(self.brain.wake_up)
+        feed = QAction("Dar queijo 🧀", menu)
+        feed.triggered.connect(self.brain.feed)
         quit_ = QAction("Sair", menu)
         quit_.triggered.connect(self.close)
+        menu.addAction(feed)
         menu.addAction(wake if self.brain.state is State.SLEEP else sleep)
         menu.addSeparator()
         menu.addAction(quit_)

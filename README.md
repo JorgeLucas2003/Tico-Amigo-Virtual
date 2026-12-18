@@ -49,18 +49,20 @@ Qualquer pessoa poderá acompanhar sua evolução, estudar seu funcionamento, su
 
 ## 🚧 Status do projeto
 
-**v0.1 — o Tico já anda pela tela!**
+**v0.2 — o Tico já anda pela tela e tem personalidade!**
 
 ![Os humores do Tico](docs/estados.png)
 
 O que já funciona:
 
 - Janela transparente, sem borda e sempre por cima das outras.
-- O Tico anda pelo "chão" da tela (logo acima da barra de tarefas), para, fica curioso quando o cursor chega perto e dorme quando cansa.
-- Clique nele: ele fica feliz. Clique demais: ele fica irritado. Acordar ele também irrita! 😤
+- O Tico anda pelo "chão" da tela (logo acima da barra de tarefas), para, fica curioso quando o cursor chega perto, se espreguiça e dorme quando cansa.
+- **Humor de verdade:** ele tem energia, fome, felicidade e irritação, e decide o que fazer com base nisso. Com fome, come um queijinho; muito feliz, pula de alegria; irritado, não quer brincar.
+- **Hora do dia:** ele cumprimenta conforme a hora ("Bom dia!", "Boa noite!") e de madrugada fica com sono mais rápido.
+- Clique nele: ele fica feliz. Clique demais, acorde ele ou atrapalhe a comida: ele fica irritado! 😤
 - Arraste ele com o mouse: ao soltar, ele cai de volta no chão.
-- Balão de fala com frases curtas.
-- Botão direito: menu com Dormir/Acordar e Sair.
+- Passe o mouse por cima para ver o humor dele (energia, fome, felicidade, irritação).
+- Botão direito: menu com Dar queijo 🧀, Dormir/Acordar e Sair.
 
 ## ▶️ Como rodar
 
@@ -92,11 +94,10 @@ A regra principal: **a personalidade fica no `brain.py`, sem nada de interface**
 
 ## 🗺️ Próximos passos
 
-1. **Personalidade:** mais estados e animações (comer, se espreguiçar, pular), humor que muda ao longo do dia.
-2. **Conversa:** caixa de texto para falar com o Tico usando IA, com a chave de API do próprio usuário.
-3. **Memória:** guardar localmente (SQLite) o que o Tico aprende, com opção de ver e apagar tudo.
-4. **Visual:** trocar o desenho por sprites em pixel art feitos pela comunidade.
-5. **Distribuição:** instalador para Windows, Mac e Linux.
+1. **Conversa:** caixa de texto para falar com o Tico usando IA, com a chave de API do próprio usuário.
+2. **Memória:** guardar localmente (SQLite) o que o Tico aprende, com opção de ver e apagar tudo.
+3. **Visual:** trocar o desenho por sprites em pixel art feitos pela comunidade.
+4. **Distribuição:** instalador para Windows, Mac e Linux.
 
 ## 🤝 Como contribuir
 
