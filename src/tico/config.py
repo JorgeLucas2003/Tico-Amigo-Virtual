@@ -36,6 +36,7 @@ class Config:
     model: str = DEFAULT_MODEL
     user_name: str = ""
     daily_limit_usd: float = DEFAULT_DAILY_LIMIT_USD
+    memory_enabled: bool = True  # o Tico lembra das conversas
 
     @classmethod
     def load(cls) -> Config:

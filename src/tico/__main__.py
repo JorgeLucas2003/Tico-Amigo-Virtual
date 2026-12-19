@@ -16,8 +16,10 @@ def main() -> int:
 
     tico = TicoWindow()
     tico.show()
-    tico.brain.say(tico.brain.greeting(), seconds=3.5)
-    return app.exec()
+    tico.brain.say(tico.welcome(), seconds=3.5)
+    code = app.exec()
+    tico.save_mood()
+    return code
 
 
 if __name__ == "__main__":

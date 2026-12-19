@@ -20,6 +20,7 @@ from typing import Any
 
 from .brain import Brain, State
 from .config import DEFAULT_DAILY_LIMIT_USD, DEFAULT_MODEL, Config
+from .memory import Memory
 from .providers import OpenAICompatClient, ProviderError, preset
 from .usage import UsageTracker, format_usd
 
@@ -51,13 +52,20 @@ atual (energia, fome, felicidade, irritação) e a hora do dia. Deixe isso \
 transparecer: com fome, fale de queijo; com sono, boceje; irritado, resmungue.
 - Escolha a emoção da sua resposta entre: feliz, animado, curioso, irritado, \
 sonolento, neutro.
+- Memória: se o humano contar algo importante e duradouro sobre ele (nome, \
+gostos, família, bichos, trabalho, datas especiais), escreva em "lembrar" uma \
+frase curta em terceira pessoa, como "Gosta de pizza". Se não houver nada \
+novo para lembrar, deixe "lembrar" vazio. Nunca guarde senhas ou dados \
+sensíveis.
 """
 
 # IAs compatíveis com OpenAI nem sempre aceitam resposta estruturada, então
 # o formato é pedido no texto e a leitura da resposta é tolerante.
 JSON_INSTRUCTIONS = """
 Responda SEMPRE e SOMENTE com um objeto JSON neste formato, sem nada antes ou depois:
-{"fala": "o que o Tico diz", "emocao": "feliz|animado|curioso|irritado|sonolento|neutro"}
+{"fala": "o que o Tico diz",
+ "emocao": "feliz|animado|curioso|irritado|sonolento|neutro",
+ "lembrar": "fato curto para lembrar, ou vazio"}
 """
 
 RESPONSE_SCHEMA = {
@@ -65,8 +73,12 @@ RESPONSE_SCHEMA = {
     "properties": {
         "fala": {"type": "string", "description": "O que o Tico diz (até 2 frases)."},
         "emocao": {"type": "string", "enum": list(EMOTIONS)},
+        "lembrar": {
+            "type": "string",
+            "description": "Fato curto e duradouro sobre o humano para lembrar, ou vazio.",
+        },
     },
-    "required": ["fala", "emocao"],
+    "required": ["fala", "emocao", "lembrar"],
     "additionalProperties": False,
 }
 
@@ -103,6 +115,7 @@ class ChatReply:
     emotion: str = "neutro"
     offline: bool = False
     cost_usd: float = 0.0
+    remember: str = ""
 
     @property
     def state(self) -> State | None:
@@ -138,6 +151,7 @@ class TicoChat:
     user_name: str = ""
     usage: UsageTracker | None = None
     daily_limit_usd: float = DEFAULT_DAILY_LIMIT_USD
+    memory: Memory | None = None
     rng: random.Random = field(default_factory=random.Random)
     messages: list[dict[str, Any]] = field(default_factory=list)
     turns: int = 0
@@ -147,9 +161,12 @@ class TicoChat:
         return self.client is not None
 
     def system_prompt(self) -> str:
+        prompt = SYSTEM_PROMPT
         if self.user_name:
-            return SYSTEM_PROMPT + f"\nO nome do seu humano é {self.user_name}.\n"
-        return SYSTEM_PROMPT
+            prompt += f"\nO nome do seu humano é {self.user_name}.\n"
+        if self.memory is not None:
+            prompt += self.memory.prompt_text()
+        return prompt
 
     def reply(self, text: str, brain: Brain) -> ChatReply:
         text = text.strip()
@@ -165,8 +182,22 @@ class TicoChat:
             self.reset()
 
         if self.kind == "openai":
-            return self._reply_openai(text, brain)
-        return self._reply_anthropic(text, brain)
+            reply = self._reply_openai(text, brain)
+        else:
+            reply = self._reply_anthropic(text, brain)
+        self._remember(text, reply)
+        return reply
+
+    def _remember(self, text: str, reply: ChatReply) -> None:
+        if self.memory is None:
+            return
+        try:
+            self.memory.log("voce", text)
+            self.memory.log("tico", reply.text)
+            if reply.remember:
+                self.memory.add_fact(reply.remember)
+        except Exception:  # noqa: BLE001 - memória nunca derruba a conversa
+            pass
 
     def _reply_anthropic(self, text: str, brain: Brain) -> ChatReply:
         new_messages = [
@@ -292,15 +323,17 @@ def parse_reply_text(text: str) -> ChatReply:
             break
         except json.JSONDecodeError:
             continue
+    remember = ""
     if isinstance(data, dict) and "fala" in data:
         fala = str(data.get("fala", "")).strip()
         emocao = data.get("emocao", "neutro")
+        remember = str(data.get("lembrar") or "").strip()
     else:
         fala = re.sub(r"^```\w*|```$", "", text.strip()).strip()
         emocao = "neutro"
     if emocao not in EMOTIONS:
         emocao = "neutro"
-    return ChatReply(fala or "...", emocao)
+    return ChatReply(fala or "...", emocao, remember=remember)
 
 
 def _provider_error_text(exc: ProviderError, local: bool) -> str:
@@ -360,7 +393,9 @@ def _has_cli_login() -> bool:
     return (Path(base) / "anthropic").is_dir()
 
 
-def build_chat(config: Config, usage: UsageTracker | None = None) -> TicoChat:
+def build_chat(
+    config: Config, usage: UsageTracker | None = None, memory: Memory | None = None
+) -> TicoChat:
     """Monta a conversa a partir da configuração salva."""
     p = preset(config.provider)
     if p.kind == "anthropic":
@@ -378,4 +413,5 @@ def build_chat(config: Config, usage: UsageTracker | None = None) -> TicoChat:
         user_name=config.user_name,
         usage=usage,
         daily_limit_usd=config.daily_limit_usd,
+        memory=memory,
     )
