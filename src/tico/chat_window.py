@@ -8,6 +8,7 @@ from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QFrame,
+    QLabel,
     QLineEdit,
     QPushButton,
     QTextBrowser,
@@ -16,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 PANEL_W = 280
-PANEL_H = 220
+PANEL_H = 250
 
 # Cores fixas (não dependem do tema claro/escuro do sistema).
 TEXT = "#ffffff"
@@ -42,6 +43,10 @@ QLineEdit {
     border-radius: 8px;
     padding: 4px 8px;
     font-size: 10pt;
+}
+QLabel#footer {
+    color: rgba(255, 255, 255, 150);
+    font-size: 8pt;
 }
 QPushButton#close {
     border: none;
@@ -104,6 +109,10 @@ class ChatWindow(QWidget):
         layout.setContentsMargins(10, 22, 10, 10)
         layout.addWidget(self.history)
         layout.addWidget(self.input)
+        self.footer = QLabel(panel)
+        self.footer.setObjectName("footer")
+        self.footer.setWordWrap(True)
+        layout.addWidget(self.footer)
 
     # ------------------------------------------------------------------ API
     def add_user(self, text: str) -> None:
@@ -118,6 +127,10 @@ class ChatWindow(QWidget):
             f"{html.escape(text)}</p>"
         )
 
+    def set_footer(self, text: str) -> None:
+        self.footer.setText(text)
+        self.footer.setVisible(bool(text))
+
     def set_waiting(self, waiting: bool) -> None:
         self.input.setEnabled(not waiting)
         self.input.setPlaceholderText(
@@ -129,7 +142,7 @@ class ChatWindow(QWidget):
     def place_above(self, tico_top_left: QPoint, tico_width: int) -> None:
         """Posiciona a caixinha logo acima do Tico, sem sair da tela."""
         x = tico_top_left.x() + tico_width // 2 - PANEL_W // 2
-        y = tico_top_left.y() - PANEL_H + 10
+        y = tico_top_left.y() - PANEL_H
         screen = self.screen().availableGeometry() if self.screen() else None
         if screen is not None:
             x = max(screen.left(), min(x, screen.right() - PANEL_W))

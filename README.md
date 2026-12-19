@@ -49,7 +49,7 @@ Qualquer pessoa poderá acompanhar sua evolução, estudar seu funcionamento, su
 
 ## 🚧 Status do projeto
 
-**v0.3 — o Tico já anda pela tela, tem personalidade e conversa com você!**
+**v0.4 — o Tico anda pela tela, tem personalidade e conversa com você gastando pouco!**
 
 ![Os humores do Tico](docs/estados.png)
 
@@ -87,7 +87,14 @@ O Tico conversa usando a API do Claude, da Anthropic. Sem configurar nada, ele f
 1. **No próprio Tico:** botão direito → **Configurar IA…** e cole sua chave de API (crie uma em [platform.claude.com](https://platform.claude.com/)). Ela fica salva só no seu computador, em `~/.tico/config.json`.
 2. **Para quem desenvolve:** faça login com `ant auth login` (CLI da Anthropic, sem precisar criar chave) ou defina a variável `ANTHROPIC_API_KEY`.
 
-O modelo padrão é o `claude-opus-5-5`, com esforço baixo para respostas rápidas. Dá para trocar editando `"model"` no `config.json`. Se o modelo recusar alguma mensagem, a API tenta automaticamente com outro modelo recomendado (fallback do servidor).
+**O Tico foi feito para gastar pouco:**
+
+- O modelo padrão é o **Claude Haiku 5.5** (`claude-haiku-5-5`), o mais barato da Anthropic, com esforço baixo e respostas de até 2 frases. Cada mensagem custa uma fração de centavo de dólar.
+- **Limite diário de gasto:** US$ 0,50 por dia por padrão. Ao chegar no limite, o Tico avisa e para de chamar a IA até o dia seguinte. Dá para mudar em `"daily_limit_usd"` no `~/.tico/config.json` (0 = sem limite).
+- **Contador de gasto:** a caixinha de conversa, o menu do botão direito e a dica ao passar o mouse mostram quanto foi gasto hoje e no total. Os números ficam em `~/.tico/usage.json` e são uma estimativa pela tabela de preços pública; a cobrança real aparece no painel da Anthropic.
+- O histórico da conversa recomeça a cada 20 trocas, para as mensagens não ficarem cada vez mais caras.
+
+Para trocar de modelo, edite `"model"` no `config.json` (por exemplo `claude-sonnet-5-5` ou `claude-opus-5-5`, mais caros). Nesses modelos, se a IA recusar alguma mensagem, a API tenta automaticamente outro modelo recomendado.
 
 O uso da API é cobrado pela Anthropic na conta de quem configurou a chave.
 
@@ -103,6 +110,7 @@ src/tico/
 ├── chat.py      # conversa com a IA (Python puro, testável com cliente falso)
 ├── chat_window.py # caixinha de conversa
 ├── config.py    # configurações locais (~/.tico/config.json)
+├── usage.py     # contador de gasto e limite diário da IA
 └── __main__.py  # ponto de entrada
 tests/           # testes automáticos (pytest)
 ```

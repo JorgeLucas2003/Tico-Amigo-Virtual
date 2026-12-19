@@ -14,6 +14,7 @@ from .chat import ChatReply, TicoChat, make_client
 from .chat_window import ChatWindow
 from .config import Config
 from .sprite import BUBBLE_H, SPRITE_H, SPRITE_W, draw_bubble, draw_tico
+from .usage import UsageTracker
 
 FPS = 30
 # Distância (px) do cursor que deixa o Tico curioso.
@@ -51,6 +52,7 @@ class TicoWindow(QWidget):
         min_x, max_x, floor_y = self._screen_bounds()
         self.brain = brain or Brain(min_x=min_x, max_x=max_x, floor_y=floor_y)
         self.config = config or Config.load()
+        self.usage = UsageTracker.load()
         self.chat = chat or self._make_chat()
 
         self.chat_window = ChatWindow()
@@ -95,7 +97,8 @@ class TicoWindow(QWidget):
         return (
             f"Tico está {self.brain.state.value}\n"
             f"Energia: {m.energy:.0%}  Fome: {m.hunger:.0%}\n"
-            f"Felicidade: {m.happiness:.0%}  Irritação: {m.annoyance:.0%}"
+            f"Felicidade: {m.happiness:.0%}  Irritação: {m.annoyance:.0%}\n"
+            f"{self.usage.summary()}"
         )
 
     def _check_cursor(self) -> None:
@@ -127,6 +130,8 @@ class TicoWindow(QWidget):
             client=make_client(self.config.api_key),
             model=self.config.model,
             user_name=self.config.user_name,
+            usage=self.usage,
+            daily_limit_usd=self.config.daily_limit_usd,
         )
 
     def open_chat(self) -> None:
@@ -137,6 +142,7 @@ class TicoWindow(QWidget):
             if not self.chat.online:
                 hello += " (Pra eu responder de verdade, configure a IA no menu.)"
             self.chat_window.add_tico(hello)
+        self.chat_window.set_footer(self.chat.usage_summary())
 
     def _on_message(self, text: str) -> None:
         self.chat_window.set_waiting(True)
@@ -155,6 +161,7 @@ class TicoWindow(QWidget):
     def _on_reply(self, reply: ChatReply) -> None:
         self.chat_window.set_waiting(False)
         self.chat_window.add_tico(reply.text)
+        self.chat_window.set_footer(self.chat.usage_summary())
         if reply.state is not None:
             self.brain.express(reply.state, speech=short(reply.text))
         self.brain.say(short(reply.text), seconds=6)
@@ -252,6 +259,9 @@ class TicoWindow(QWidget):
         menu.addAction(feed)
         menu.addAction(wake if self.brain.state is State.SLEEP else sleep)
         menu.addSeparator()
+        spent = QAction(self.usage.summary(), menu)
+        spent.setEnabled(False)
+        menu.addAction(spent)
         menu.addAction(setup)
         menu.addAction(quit_)
         menu.exec(event.globalPos())
