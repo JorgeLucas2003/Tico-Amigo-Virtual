@@ -97,3 +97,39 @@ def test_settings_dialog_switches_provider(app, tmp_path, monkeypatch) -> None:
     assert cfg.model == "meu-modelo"
     assert cfg.base_url == "https://api.openai.com/v1"
     assert cfg.api_key == "k"
+
+
+def test_memory_dialog_lists_and_forgets(app, tmp_path, monkeypatch) -> None:
+    from tico.memory import Memory
+    from tico.memory_dialog import MemoryDialog
+
+    monkeypatch.setenv("TICO_HOME", str(tmp_path))
+    memory = Memory()
+    memory.add_fact("Gosta de pizza")
+    memory.add_fact("Tem um gato")
+    memory.log("voce", "<b>oi</b>")
+    dialog = MemoryDialog(memory, True)
+    assert dialog.facts.count() == 2
+    assert "&lt;b&gt;" in dialog.log.toHtml() or "<b>oi</b>" in dialog.log.toPlainText()
+    dialog.facts.item(0).setSelected(True)
+    dialog._forget_selected()
+    assert [f.text for f in memory.facts()] == ["Tem um gato"]
+    memory.close()
+
+
+def test_window_restores_mood_between_runs(app, tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("TICO_HOME", str(tmp_path))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    w = TicoWindow()
+    assert w.away_seconds is None
+    w.brain.mood.hunger = 0.77
+    w.save_mood()
+    w.memory.close()
+    w.close()
+
+    w2 = TicoWindow()
+    assert w2.away_seconds is not None
+    assert w2.brain.mood.hunger == pytest.approx(0.77, abs=0.01)
+    assert "Oi de novo" in w2.welcome()
+    w2.memory.close()
+    w2.close()

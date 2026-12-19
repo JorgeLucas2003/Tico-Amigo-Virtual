@@ -13,6 +13,8 @@ from .brain import Brain, State
 from .chat import ChatReply, TicoChat, build_chat
 from .chat_window import ChatWindow
 from .config import Config
+from .memory import Memory, restore_mood, save_mood, welcome_text
+from .memory_dialog import MemoryDialog
 from .settings_dialog import SettingsDialog
 from .sprite import BUBBLE_H, SPRITE_H, SPRITE_W, draw_bubble, draw_tico
 from .usage import UsageTracker
@@ -54,6 +56,10 @@ class TicoWindow(QWidget):
         self.brain = brain or Brain(min_x=min_x, max_x=max_x, floor_y=floor_y)
         self.config = config or Config.load()
         self.usage = UsageTracker.load()
+        self.memory = self._open_memory()
+        self.away_seconds = (
+            restore_mood(self.memory, self.brain) if self.memory is not None else None
+        )
         self.chat = chat or self._make_chat()
 
         self.chat_window = ChatWindow()
@@ -71,6 +77,11 @@ class TicoWindow(QWidget):
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
         self._timer.start(1000 // FPS)
+
+        # Salva o humor de tempos em tempos (e ao sair).
+        self._save_timer = QTimer(self)
+        self._save_timer.timeout.connect(self.save_mood)
+        self._save_timer.start(60_000)
 
         screen = QGuiApplication.primaryScreen()
         if screen is not None:
@@ -127,7 +138,42 @@ class TicoWindow(QWidget):
 
     # ---------------------------------------------------------- conversa
     def _make_chat(self) -> TicoChat:
-        return build_chat(self.config, self.usage)
+        return build_chat(self.config, self.usage, self.memory)
+
+    # ---------------------------------------------------------- memória
+    def _open_memory(self) -> Memory | None:
+        if not self.config.memory_enabled:
+            return None
+        try:
+            return Memory()
+        except Exception:  # noqa: BLE001 - sem memória, o Tico segue funcionando
+            return None
+
+    def welcome(self) -> str:
+        return welcome_text(self.away_seconds, self.brain.greeting(), self.config.user_name)
+
+    def save_mood(self) -> None:
+        if self.memory is not None:
+            try:
+                save_mood(self.memory, self.brain)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def show_memory(self) -> None:
+        dialog = MemoryDialog(self.memory, self.config.memory_enabled, self)
+        dialog.exec()
+        enabled = dialog.enabled.isChecked()
+        if enabled != self.config.memory_enabled:
+            self.config.memory_enabled = enabled
+            self.config.save()
+            if enabled:
+                self.memory = self._open_memory()
+            elif self.memory is not None:
+                self.memory.close()
+                self.memory = None
+        if dialog.cleared:
+            self.chat.reset()
+        self.chat = self._make_chat()
 
     def open_chat(self) -> None:
         self.chat_window.place_above(self.pos(), self.width())
@@ -175,6 +221,7 @@ class TicoWindow(QWidget):
         )
 
     def quit(self) -> None:
+        self.save_mood()
         self._executor.shutdown(wait=False, cancel_futures=True)
         QApplication.quit()
 
@@ -244,5 +291,8 @@ class TicoWindow(QWidget):
         spent.setEnabled(False)
         menu.addAction(spent)
         menu.addAction(setup)
+        memory = QAction("Memória do Tico…", menu)
+        memory.triggered.connect(self.show_memory)
+        menu.addAction(memory)
         menu.addAction(quit_)
         menu.exec(event.globalPos())

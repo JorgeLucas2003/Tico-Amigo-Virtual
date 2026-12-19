@@ -49,7 +49,7 @@ Qualquer pessoa poderá acompanhar sua evolução, estudar seu funcionamento, su
 
 ## 🚧 Status do projeto
 
-**v0.5 — o Tico anda pela tela, tem personalidade e conversa com a IA que você escolher!**
+**v0.6 — o Tico conversa com a IA que você escolher e lembra de você!**
 
 ![Os humores do Tico](docs/estados.png)
 
@@ -63,9 +63,22 @@ O que já funciona:
 - Arraste ele com o mouse: ao soltar, ele cai de volta no chão.
 - Passe o mouse por cima para ver o humor dele (energia, fome, felicidade, irritação).
 - **Conversa com IA:** clique duas vezes no Tico (ou botão direito → Conversar 💬) e escreva. Ele responde com a personalidade e o humor do momento, e a emoção da resposta aparece na animação (fica feliz, pula, resmunga...).
-- Botão direito: menu com Conversar 💬, Dar queijo 🧀, Dormir/Acordar, Configurar IA… e Sair.
+- **Memória:** o Tico lembra do que você conta sobre você (nome, gostos, bichos...), guarda as conversas e continua com o mesmo humor quando você abre ele de novo. Se ficou dias fechado, ele sente saudade (e fome!).
+- Botão direito: menu com Conversar 💬, Dar queijo 🧀, Dormir/Acordar, Configurar IA…, Memória do Tico… e Sair.
 
 ![Conversando com o Tico](docs/conversa.png)
+
+## 🧠 Memória e privacidade
+
+A memória fica num arquivo só seu, em `~/.tico/memoria.sqlite3`. Ela guarda:
+
+- **O que ele sabe de você:** frases curtas que a própria IA marca como importantes na resposta (sem chamada extra, então não gasta mais). Guarda até 50 e manda só as 15 mais recentes junto das mensagens, para gastar pouco.
+- **Conversas:** o registro do que foi dito, só para você ver.
+- **Humor:** energia, fome, felicidade e irritação, e quando ele foi aberto pela última vez.
+
+Pelo botão direito → **Memória do Tico…** você vê tudo, esquece fatos específicos, apaga toda a memória ou desliga a memória.
+
+![Memória do Tico](docs/memoria.png)
 
 ## ▶️ Como rodar
 
@@ -130,6 +143,8 @@ src/tico/
 ├── chat_window.py # caixinha de conversa
 ├── config.py    # configurações locais (~/.tico/config.json)
 ├── usage.py     # contador de gasto e limite diário da IA
+├── memory.py    # memória local (SQLite): fatos, conversas e humor
+├── memory_dialog.py # janela "Memória do Tico"
 └── __main__.py  # ponto de entrada
 tests/           # testes automáticos (pytest)
 ```
@@ -138,9 +153,9 @@ A regra principal: **a personalidade fica no `brain.py`, sem nada de interface**
 
 ## 🗺️ Próximos passos
 
-1. **Memória:** guardar localmente (SQLite) o que o Tico aprende, com opção de ver e apagar tudo.
-2. **Visual:** trocar o desenho por sprites em pixel art feitos pela comunidade.
-3. **Distribuição:** instalador para Windows, Mac e Linux.
+1. **Visual:** trocar o desenho por sprites em pixel art feitos pela comunidade.
+2. **Distribuição:** instalador para Windows, Mac e Linux (sem precisar de Python).
+3. **Voz:** conversar falando, como prometido no início do projeto.
 
 ## 🤝 Como contribuir
 
@@ -150,7 +165,7 @@ Ideias, sugestões, relatos de problemas e contribuições de código são bem-v
 
 A privacidade é considerada desde o início. O usuário terá controle sobre as informações armazenadas e as permissões concedidas ao Tico.
 
-Hoje: as mensagens da conversa só saem do computador quando você configura a IA, e vão direto para a API da Anthropic. A chave fica só no seu computador. O histórico da conversa fica só na memória enquanto o Tico está aberto.
+Hoje: as mensagens da conversa só saem do computador quando você configura a IA, e vão direto para a API da Anthropic. A chave fica só no seu computador. A memória (fatos, conversas e humor) fica só no seu computador e pode ser apagada ou desligada a qualquer momento.
 
 ## ❤️ Nossa missão
 

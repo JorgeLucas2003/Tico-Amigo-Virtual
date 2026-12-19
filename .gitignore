@@ -20,3 +20,6 @@ tico_data/
 Thumbs.db
 .vscode/
 .idea/
+
+# Memória do Tico
+memoria.sqlite3
