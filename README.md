@@ -49,7 +49,7 @@ Qualquer pessoa poderá acompanhar sua evolução, estudar seu funcionamento, su
 
 ## 🚧 Status do projeto
 
-**v0.6 — o Tico conversa com a IA que você escolher e lembra de você!**
+**v0.7 — o Tico tem instalador para Windows!**
 
 ![Os humores do Tico](docs/estados.png)
 
@@ -80,7 +80,19 @@ Pelo botão direito → **Memória do Tico…** você vê tudo, esquece fatos es
 
 ![Memória do Tico](docs/memoria.png)
 
-## ▶️ Como rodar
+## 📥 Baixar e instalar (Windows)
+
+1. Vá na página de [**Releases**](https://github.com/JorgeLucas2003/Tico-Amigo-Virtual/releases) e baixe o `TicoSetup-<versão>.exe`.
+2. Abra o instalador. Ele não pede senha de administrador e não precisa de Python.
+3. Pronto: o Tico aparece na sua área de trabalho! Dá para criar atalho e fazer ele abrir junto com o Windows.
+
+Prefere sem instalar? Baixe o `Tico-<versão>-portatil.zip`, extraia e abra o `Tico.exe`.
+
+> O Windows pode mostrar um aviso de "editor desconhecido" porque o instalador ainda não é assinado digitalmente. Clique em **Mais informações → Executar assim mesmo**.
+
+A memória e as configurações ficam em `%USERPROFILE%\.tico` e continuam lá se você desinstalar e instalar de novo.
+
+## ▶️ Como rodar pelo código
 
 Precisa de Python 3.10 ou mais novo.
 
@@ -130,6 +142,16 @@ O uso da API é cobrado pela Anthropic na conta de quem configurou a chave.
 
 Para rodar os testes: `pytest`. Para checar o estilo do código: `ruff check . && ruff format --check .`
 
+### Gerar o instalador
+
+O instalador é gerado sozinho pelo GitHub Actions (`.github/workflows/build.yml`): em todo PR que mexe no empacotamento ele gera e testa o `Tico.exe`, e quando uma tag `v*` é criada (por exemplo `v0.7.0`) ele publica o instalador na página de Releases. Para gerar na sua máquina:
+
+```bash
+pip install -e ".[build]"
+python scripts/build.py          # cria dist/Tico/
+iscc /DAppVersion=0.7.0 packaging\tico.iss   # (Windows, com Inno Setup) cria dist/TicoSetup-0.7.0.exe
+```
+
 ## 🗂️ Estrutura do código
 
 ```
@@ -145,8 +167,11 @@ src/tico/
 ├── usage.py     # contador de gasto e limite diário da IA
 ├── memory.py    # memória local (SQLite): fatos, conversas e humor
 ├── memory_dialog.py # janela "Memória do Tico"
+├── icon.py      # ícone do Tico (desenhado por código)
 └── __main__.py  # ponto de entrada
 tests/           # testes automáticos (pytest)
+scripts/build.py # gera o programa com PyInstaller
+packaging/       # instalador do Windows (Inno Setup)
 ```
 
 A regra principal: **a personalidade fica no `brain.py`, sem nada de interface**. A janela só lê o estado do cérebro e desenha. Assim dá para evoluir o comportamento (e no futuro ligar IA e memória) com testes, sem abrir janela nenhuma.
@@ -154,7 +179,7 @@ A regra principal: **a personalidade fica no `brain.py`, sem nada de interface**
 ## 🗺️ Próximos passos
 
 1. **Visual:** trocar o desenho por sprites em pixel art feitos pela comunidade.
-2. **Distribuição:** instalador para Windows, Mac e Linux (sem precisar de Python).
+2. **Mais sistemas:** instalador para Mac e Linux.
 3. **Voz:** conversar falando, como prometido no início do projeto.
 
 ## 🤝 Como contribuir

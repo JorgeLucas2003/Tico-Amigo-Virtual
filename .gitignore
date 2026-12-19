@@ -23,3 +23,6 @@ Thumbs.db
 
 # Memória do Tico
 memoria.sqlite3
+
+# Build do instalador
+*.spec
