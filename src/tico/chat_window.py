@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 
 from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QFrame,
     QLineEdit,
@@ -17,28 +18,46 @@ from PySide6.QtWidgets import (
 PANEL_W = 280
 PANEL_H = 220
 
+# Cores fixas (não dependem do tema claro/escuro do sistema).
+TEXT = "#ffffff"
+USER_NAME = "#9ad0ff"
+TICO_NAME = "#ffd54a"
+
 STYLE = """
 QFrame#panel {
-    background: #ffffff;
-    border: 1.5px solid #555555;
+    background: rgba(25, 25, 35, 215);
+    border: 1.5px solid rgba(255, 255, 255, 90);
     border-radius: 12px;
 }
 QTextBrowser {
     border: none;
     background: transparent;
+    color: #ffffff;
     font-size: 10pt;
 }
 QLineEdit {
-    border: 1px solid #bbbbbb;
+    background: rgba(255, 255, 255, 30);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 80);
     border-radius: 8px;
     padding: 4px 8px;
     font-size: 10pt;
 }
 QPushButton#close {
     border: none;
-    color: #777777;
+    background: transparent;
+    color: #dddddd;
     font-weight: bold;
 }
+QScrollBar:vertical {
+    background: transparent;
+    width: 6px;
+}
+QScrollBar::handle:vertical {
+    background: rgba(255, 255, 255, 90);
+    border-radius: 3px;
+}
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 """
 
 
@@ -71,7 +90,12 @@ class ChatWindow(QWidget):
 
         self.history = QTextBrowser(panel)
         self.history.setOpenExternalLinks(False)
+        self.history.document().setDefaultStyleSheet(f"p {{ color: {TEXT}; }}")
         self.input = QLineEdit(panel)
+        palette = self.input.palette()
+        palette.setColor(QPalette.ColorRole.Text, QColor(TEXT))
+        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(255, 255, 255, 140))
+        self.input.setPalette(palette)
         self.input.setPlaceholderText("Fale com o Tico e aperte Enter...")
         self.input.setMaxLength(500)
         self.input.returnPressed.connect(self._send)
@@ -83,10 +107,16 @@ class ChatWindow(QWidget):
 
     # ------------------------------------------------------------------ API
     def add_user(self, text: str) -> None:
-        self._append(f"<p align='right'><b>Você:</b> {html.escape(text)}</p>")
+        self._append(
+            f"<p style='color:{TEXT}'><b style='color:{USER_NAME}'>Você:</b> "
+            f"{html.escape(text)}</p>"
+        )
 
     def add_tico(self, text: str) -> None:
-        self._append(f"<p><b>🐭 Tico:</b> {html.escape(text)}</p>")
+        self._append(
+            f"<p style='color:{TEXT}'><b style='color:{TICO_NAME}'>🐭 Tico:</b> "
+            f"{html.escape(text)}</p>"
+        )
 
     def set_waiting(self, waiting: bool) -> None:
         self.input.setEnabled(not waiting)

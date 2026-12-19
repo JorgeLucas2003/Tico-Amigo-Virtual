@@ -62,3 +62,12 @@ def test_chat_window_offline_roundtrip(app, tmp_path, monkeypatch) -> None:
     assert w.chat_window.input.isEnabled()
     w.chat_window.hide()
     w.close()
+
+
+def test_chat_text_is_white_whatever_the_theme(app) -> None:
+    from tico.chat_window import TEXT, ChatWindow
+
+    cw = ChatWindow()
+    cw.add_tico("Oi!")
+    assert TEXT in cw.history.toHtml().lower() or "#ffffff" in cw.history.toHtml().lower()
+    assert cw.input.palette().color(cw.input.palette().ColorRole.Text).name() == TEXT
