@@ -7,12 +7,13 @@ from concurrent.futures import Future, ThreadPoolExecutor
 
 from PySide6.QtCore import QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QCursor, QGuiApplication, QPainter
-from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from .brain import Brain, State
-from .chat import ChatReply, TicoChat, make_client
+from .chat import ChatReply, TicoChat, build_chat
 from .chat_window import ChatWindow
 from .config import Config
+from .settings_dialog import SettingsDialog
 from .sprite import BUBBLE_H, SPRITE_H, SPRITE_W, draw_bubble, draw_tico
 from .usage import UsageTracker
 
@@ -126,13 +127,7 @@ class TicoWindow(QWidget):
 
     # ---------------------------------------------------------- conversa
     def _make_chat(self) -> TicoChat:
-        return TicoChat(
-            client=make_client(self.config.api_key),
-            model=self.config.model,
-            user_name=self.config.user_name,
-            usage=self.usage,
-            daily_limit_usd=self.config.daily_limit_usd,
-        )
+        return build_chat(self.config, self.usage)
 
     def open_chat(self) -> None:
         self.chat_window.place_above(self.pos(), self.width())
@@ -167,27 +162,13 @@ class TicoWindow(QWidget):
         self.brain.say(short(reply.text), seconds=6)
 
     def configure_ai(self) -> None:
-        key, ok = QInputDialog.getText(
-            self,
-            "Configurar a IA do Tico",
-            "Cole sua chave de API da Anthropic (fica salva só neste computador,\n"
-            "em ~/.tico/config.json). Deixe vazio para o Tico ficar offline.",
-            QLineEdit.EchoMode.Password,
-            self.config.api_key,
-        )
-        if not ok:
+        dialog = SettingsDialog(self.config, self)
+        if dialog.exec() != SettingsDialog.DialogCode.Accepted:
             return
-        name, ok = QInputDialog.getText(
-            self,
-            "Configurar a IA do Tico",
-            "Como o Tico deve te chamar?",
-            text=self.config.user_name,
-        )
-        self.config.api_key = key.strip()
-        if ok:
-            self.config.user_name = name.strip()
+        dialog.apply_to(self.config)
         self.config.save()
         self.chat = self._make_chat()
+        self.chat_window.set_footer(self.chat.usage_summary())
         self.brain.express(
             State.HAPPY,
             speech="Agora eu sei falar!" if self.chat.online else "Fico offline, então.",

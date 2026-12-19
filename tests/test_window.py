@@ -71,3 +71,29 @@ def test_chat_text_is_white_whatever_the_theme(app) -> None:
     cw.add_tico("Oi!")
     assert TEXT in cw.history.toHtml().lower() or "#ffffff" in cw.history.toHtml().lower()
     assert cw.input.palette().color(cw.input.palette().ColorRole.Text).name() == TEXT
+
+
+def test_settings_dialog_switches_provider(app, tmp_path, monkeypatch) -> None:
+    from tico.config import Config
+    from tico.settings_dialog import SettingsDialog
+
+    monkeypatch.setenv("TICO_HOME", str(tmp_path))
+    cfg = Config()
+    dialog = SettingsDialog(cfg)
+    assert dialog.model.text() == "claude-haiku-5-5"
+    assert not dialog.base_url.isEnabled()
+
+    dialog.provider.setCurrentIndex(dialog.provider.findData("ollama"))
+    assert dialog.base_url.text() == "http://localhost:11434/v1"
+    assert dialog.model.text() == "llama3.2"  # trocou o modelo de exemplo
+
+    dialog.provider.setCurrentIndex(dialog.provider.findData("openai"))
+    assert dialog.base_url.text() == "https://api.openai.com/v1"
+    assert dialog.model.text() == ""  # OpenAI: o usuário escolhe o modelo
+    dialog.model.setText("meu-modelo")
+    dialog.api_key.setText("k")
+    dialog.apply_to(cfg)
+    assert cfg.provider == "openai"
+    assert cfg.model == "meu-modelo"
+    assert cfg.base_url == "https://api.openai.com/v1"
+    assert cfg.api_key == "k"
