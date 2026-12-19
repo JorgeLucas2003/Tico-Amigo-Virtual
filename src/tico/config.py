@@ -30,6 +30,8 @@ def config_path() -> Path:
 
 @dataclass
 class Config:
+    provider: str = "anthropic"  # veja tico.providers.PRESETS
+    base_url: str = ""  # só para provedores compatíveis com OpenAI
     api_key: str = ""
     model: str = DEFAULT_MODEL
     user_name: str = ""
@@ -45,7 +47,8 @@ class Config:
         except (OSError, json.JSONDecodeError):
             return cls()
         known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
-        if known.get("model") == LEGACY_DEFAULT_MODEL:
+        legacy = known.get("model") == LEGACY_DEFAULT_MODEL
+        if legacy and known.get("provider", "anthropic") == "anthropic":
             known["model"] = DEFAULT_MODEL
         try:
             return cls(**known)

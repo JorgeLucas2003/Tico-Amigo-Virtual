@@ -49,7 +49,7 @@ Qualquer pessoa poderá acompanhar sua evolução, estudar seu funcionamento, su
 
 ## 🚧 Status do projeto
 
-**v0.4 — o Tico anda pela tela, tem personalidade e conversa com você gastando pouco!**
+**v0.5 — o Tico anda pela tela, tem personalidade e conversa com a IA que você escolher!**
 
 ![Os humores do Tico](docs/estados.png)
 
@@ -80,17 +80,34 @@ pip install -e ".[dev]"
 tico            # ou: python -m tico   ou: python src/main.py
 ```
 
-### 🧠 Ligando a IA
+### 🧠 Ligando a IA (qualquer uma!)
 
-O Tico conversa usando a API do Claude, da Anthropic. Sem configurar nada, ele funciona offline com frases prontas. Para ele conversar de verdade, escolha uma das opções:
+Sem configurar nada, o Tico funciona offline com frases prontas. Para ele conversar de verdade, clique com o botão direito → **Configurar IA…** e escolha a IA que preferir:
 
-1. **No próprio Tico:** botão direito → **Configurar IA…** e cole sua chave de API (crie uma em [platform.claude.com](https://platform.claude.com/)). Ela fica salva só no seu computador, em `~/.tico/config.json`.
-2. **Para quem desenvolve:** faça login com `ant auth login` (CLI da Anthropic, sem precisar criar chave) ou defina a variável `ANTHROPIC_API_KEY`.
+| IA | Precisa de chave? | Custo |
+|---|---|---|
+| **Anthropic (Claude)** | sim | pago (o padrão é o Haiku, o mais barato) |
+| **OpenAI (ChatGPT)** | sim | pago |
+| **Google Gemini** | sim | tem plano gratuito |
+| **Groq** | sim | tem plano gratuito |
+| **OpenRouter** | sim | vários modelos, alguns grátis |
+| **DeepSeek** | sim | pago |
+| **Ollama** | não | **grátis, roda no seu computador** |
+| **LM Studio** | não | **grátis, roda no seu computador** |
+| **Outro** | depende | qualquer serviço compatível com a API da OpenAI |
+
+![Configurar a IA do Tico](docs/configurar-ia.png)
+
+Na janela você escolhe a IA, digita o nome do modelo (cada provedor lista os seus no próprio site) e cola a chave. Tudo fica salvo só no seu computador, em `~/.tico/config.json`.
+
+**IA local, grátis e privada:** instale o [Ollama](https://ollama.com/download), baixe um modelo (por exemplo `ollama pull llama3.2`), deixe o Ollama aberto e escolha "Ollama" no Tico. Nada sai do seu computador.
+
+Para quem desenvolve com Claude: sem chave salva, o Tico também usa a variável `ANTHROPIC_API_KEY` ou o login feito com `ant auth login`.
 
 **O Tico foi feito para gastar pouco:**
 
 - O modelo padrão é o **Claude Haiku 5.5** (`claude-haiku-5-5`), o mais barato da Anthropic, com esforço baixo e respostas de até 2 frases. Cada mensagem custa uma fração de centavo de dólar.
-- **Limite diário de gasto:** US$ 0,50 por dia por padrão. Ao chegar no limite, o Tico avisa e para de chamar a IA até o dia seguinte. Dá para mudar em `"daily_limit_usd"` no `~/.tico/config.json` (0 = sem limite).
+- **Limite diário de gasto:** US$ 0,50 por dia por padrão (vale para a Anthropic, cujos preços o Tico conhece; nas outras IAs ele conta os tokens). Ao chegar no limite, o Tico avisa e para de chamar a IA até o dia seguinte. Dá para mudar em `"daily_limit_usd"` no `~/.tico/config.json` (0 = sem limite).
 - **Contador de gasto:** a caixinha de conversa, o menu do botão direito e a dica ao passar o mouse mostram quanto foi gasto hoje e no total. Os números ficam em `~/.tico/usage.json` e são uma estimativa pela tabela de preços pública; a cobrança real aparece no painel da Anthropic.
 - O histórico da conversa recomeça a cada 20 trocas, para as mensagens não ficarem cada vez mais caras.
 
@@ -108,6 +125,8 @@ src/tico/
 ├── sprite.py    # desenho do ratinho e do balão de fala (QPainter)
 ├── window.py    # janela transparente, mouse e loop de animação (PySide6)
 ├── chat.py      # conversa com a IA (Python puro, testável com cliente falso)
+├── providers.py # IAs suportadas (Anthropic e compatíveis com OpenAI)
+├── settings_dialog.py # janela "Configurar IA"
 ├── chat_window.py # caixinha de conversa
 ├── config.py    # configurações locais (~/.tico/config.json)
 ├── usage.py     # contador de gasto e limite diário da IA

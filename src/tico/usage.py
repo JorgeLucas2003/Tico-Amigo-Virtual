@@ -82,10 +82,14 @@ class UsageTracker:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
 
-    def add(self, model: str, usage: Any) -> float:
-        """Registra uma resposta e devolve o custo dela."""
+    def add(self, model: str, usage: Any, priced: bool = True) -> float:
+        """Registra uma resposta e devolve o custo dela.
+
+        ``priced=False`` (IAs de fora da Anthropic ou locais): conta só os
+        tokens, porque o Tico não conhece o preço desses modelos.
+        """
         self._roll_day()
-        cost = cost_of(model, usage)
+        cost = cost_of(model, usage) if priced else 0.0
         self.today_usd += cost
         self.today_messages += 1
         self.total_usd += cost
@@ -101,10 +105,14 @@ class UsageTracker:
 
     def summary(self) -> str:
         self._roll_day()
-        return (
+        text = (
             f"Gasto com IA hoje: {format_usd(self.today_usd)} "
             f"({self.today_messages} msg) · Total: {format_usd(self.total_usd)}"
         )
+        tokens = self.total_input_tokens + self.total_output_tokens
+        if tokens:
+            text += f" · {format_tokens(tokens)} tokens"
+        return text
 
     def _roll_day(self) -> None:
         today = date.today().isoformat()
@@ -112,6 +120,14 @@ class UsageTracker:
             self.day = today
             self.today_usd = 0.0
             self.today_messages = 0
+
+
+def format_tokens(n: int) -> str:
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.1f} mi"
+    if n >= 1_000:
+        return f"{n / 1_000:.1f} mil"
+    return str(n)
 
 
 def format_usd(value: float) -> str:
