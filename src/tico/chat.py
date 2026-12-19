@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .brain import Brain, State
+from .config import DEFAULT_DAILY_LIMIT_USD, DEFAULT_MODEL
+from .usage import UsageTracker, format_usd
 
 # Emoções que a IA pode escolher, e o estado do Tico que cada uma ativa.
 EMOTIONS: dict[str, State | None] = {
@@ -66,11 +68,23 @@ OFFLINE_REPLIES = [
 ]
 
 REFUSAL_REPLY = "Hmm... sobre isso eu não sei falar. Vamos falar de queijo?"
+LIMIT_REPLY = "Já falei demais hoje! Amanhã a gente conversa mais. (Limite de gasto diário)"
+
+# Modelos que aceitam o fallback automático do servidor em recusas.
+# (O Haiku 5.5 não tem: uma recusa simplesmente volta como recusa.)
+FALLBACK_MODELS = {
+    "claude-opus-5-5",
+    "claude-opus-5",
+    "claude-sonnet-5-5",
+    "claude-fable-5-1",
+    "claude-fable-5-2",
+}
 ERROR_REPLY = "Ai, minha cabecinha deu um nó... tenta de novo daqui a pouco?"
 
 # Depois de tantas trocas, o Tico começa uma conversa nova (o histórico
 # antigo não é editado: ele só é deixado para trás).
-MAX_TURNS = 30
+# Menos histórico = menos tokens por mensagem = mais barato.
+MAX_TURNS = 20
 
 
 @dataclass
@@ -78,6 +92,7 @@ class ChatReply:
     text: str
     emotion: str = "neutro"
     offline: bool = False
+    cost_usd: float = 0.0
 
     @property
     def state(self) -> State | None:
@@ -104,8 +119,10 @@ class TicoChat:
     """
 
     client: Any = None
-    model: str = "claude-opus-5-5"
+    model: str = DEFAULT_MODEL
     user_name: str = ""
+    usage: UsageTracker | None = None
+    daily_limit_usd: float = DEFAULT_DAILY_LIMIT_USD
     rng: random.Random = field(default_factory=random.Random)
     messages: list[dict[str, Any]] = field(default_factory=list)
     turns: int = 0
@@ -126,6 +143,9 @@ class TicoChat:
         if not self.online:
             return ChatReply(self.rng.choice(OFFLINE_REPLIES), "curioso", offline=True)
 
+        if self.usage is not None and self.usage.over_limit(self.daily_limit_usd):
+            return ChatReply(LIMIT_REPLY, "sonolento")
+
         if self.turns >= MAX_TURNS:
             self.reset()
 
@@ -133,33 +153,58 @@ class TicoChat:
             {"role": "user", "content": text},
             {"role": "system", "content": mood_note(brain)},
         ]
+        request: dict[str, Any] = {
+            "model": self.model,
+            "max_tokens": 16000,
+            "system": self.system_prompt(),
+            "messages": self.messages + new_messages,
+            "output_config": {
+                "effort": "low",  # conversa leve: rápido e barato
+                "format": {"type": "json_schema", "schema": RESPONSE_SCHEMA},
+            },
+        }
+        if self.model in FALLBACK_MODELS:
+            # Se o modelo recusar algo, a API tenta de novo com outro
+            # modelo recomendado pela Anthropic, na mesma chamada.
+            request["betas"] = ["server-side-fallback-2026-07-01"]
+            request["fallbacks"] = "default"
         try:
-            response = self.client.beta.messages.create(
-                model=self.model,
-                max_tokens=16000,
-                system=self.system_prompt(),
-                messages=self.messages + new_messages,
-                output_config={
-                    "effort": "low",  # conversa leve: rápido e barato
-                    "format": {"type": "json_schema", "schema": RESPONSE_SCHEMA},
-                },
-                # Se o modelo recusar algo, a API tenta de novo com outro
-                # modelo recomendado pela Anthropic, na mesma chamada.
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-            )
+            response = self.client.beta.messages.create(**request)
         except Exception as exc:  # noqa: BLE001 - qualquer falha vira fala do Tico
             return ChatReply(_error_text(exc), "sonolento")
 
+        cost = self._track(response)
+
         if response.stop_reason == "refusal":
             # Não guarda essa troca no histórico.
-            return ChatReply(REFUSAL_REPLY, "curioso")
+            return ChatReply(REFUSAL_REPLY, "curioso", cost_usd=cost)
 
         reply = _parse(response)
+        reply.cost_usd = cost
         # Guarda a resposta completa (inclusive blocos de pensamento) sem editar.
         self.messages += new_messages + [{"role": "assistant", "content": response.content}]
         self.turns += 1
         return reply
+
+    def usage_summary(self) -> str:
+        if self.usage is None:
+            return ""
+        text = self.usage.summary()
+        if self.daily_limit_usd > 0:
+            text += f" · Limite: {format_usd(self.daily_limit_usd)}/dia"
+        return text
+
+    def _track(self, response: Any) -> float:
+        usage = getattr(response, "usage", None)
+        if self.usage is None or usage is None:
+            return 0.0
+        model = getattr(response, "model", None) or self.model
+        cost = self.usage.add(model if isinstance(model, str) else self.model, usage)
+        try:
+            self.usage.save()
+        except OSError:
+            pass
+        return cost
 
     def reset(self) -> None:
         self.messages = []

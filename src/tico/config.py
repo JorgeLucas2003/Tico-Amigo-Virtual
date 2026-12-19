@@ -1,7 +1,7 @@
 """Configurações locais do Tico (ficam só no computador do usuário).
 
-O arquivo fica em ``~/.tico/config.json``. Hoje ele guarda a chave de API
-e o modelo de IA usado na conversa. Nada aqui é enviado para lugar nenhum.
+O arquivo fica em ``~/.tico/config.json``. Hoje ele guarda a chave de API,
+o modelo de IA usado na conversa e o limite de gasto diário. Nada aqui é enviado para lugar nenhum.
 """
 
 from __future__ import annotations
@@ -11,7 +11,13 @@ import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-DEFAULT_MODEL = "claude-opus-5-5"
+# Haiku é o modelo mais barato da Anthropic: o Tico precisa gastar pouco.
+DEFAULT_MODEL = "claude-haiku-5-5"
+# Modelo padrão das versões antigas (até a v0.3); quem tinha ele salvo passa
+# a usar o padrão novo automaticamente.
+LEGACY_DEFAULT_MODEL = "claude-opus-5-5"
+# Limite de gasto por dia, em dólares (0 = sem limite).
+DEFAULT_DAILY_LIMIT_USD = 0.50
 
 
 def config_dir() -> Path:
@@ -27,6 +33,7 @@ class Config:
     api_key: str = ""
     model: str = DEFAULT_MODEL
     user_name: str = ""
+    daily_limit_usd: float = DEFAULT_DAILY_LIMIT_USD
 
     @classmethod
     def load(cls) -> Config:
@@ -38,7 +45,12 @@ class Config:
         except (OSError, json.JSONDecodeError):
             return cls()
         known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
-        return cls(**known)
+        if known.get("model") == LEGACY_DEFAULT_MODEL:
+            known["model"] = DEFAULT_MODEL
+        try:
+            return cls(**known)
+        except TypeError:
+            return cls()
 
     def save(self) -> None:
         path = config_path()
