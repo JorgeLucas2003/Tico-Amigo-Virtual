@@ -133,3 +133,30 @@ def test_window_restores_mood_between_runs(app, tmp_path, monkeypatch) -> None:
     assert "Oi de novo" in w2.welcome()
     w2.memory.close()
     w2.close()
+
+
+def test_icon_has_the_mouse(app, tmp_path) -> None:
+    from tico.icon import app_icon, icon_image, save_ico
+
+    img = icon_image(64)
+    assert img.width() == 64
+    assert img.pixelColor(32, 32).alpha() > 0  # o ratinho está no meio
+    assert img.pixelColor(0, 0).alpha() == 0  # o canto é transparente
+    assert not app_icon().isNull()
+    assert save_ico(str(tmp_path / "tico.ico"))
+
+
+def test_self_test_flag(app, tmp_path, monkeypatch) -> None:
+    import sys
+
+    from tico.__main__ import _self_test
+
+    monkeypatch.setenv("TICO_HOME", str(tmp_path))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(sys, "argv", ["tico", "--self-test"])
+    monkeypatch.setattr(app, "quit", lambda: None)
+    w = TicoWindow()
+    monkeypatch.setattr(w, "quit", lambda: None)
+    assert _self_test(app, w) == 0
+    w.memory.close()
+    w.close()

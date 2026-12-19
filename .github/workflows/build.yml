@@ -1,0 +1,85 @@
+name: Instalador
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "packaging/**"
+      - ".github/workflows/build.yml"
+      - "src/tico/icon.py"
+      - "src/tico/__main__.py"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install -e ".[build]"
+
+      - name: Gerar o programa (PyInstaller)
+        run: python scripts/build.py
+
+      - name: Testar o programa gerado
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+          TICO_HOME: ${{ runner.temp }}\tico-teste
+        run: |
+          $p = Start-Process -FilePath "dist\Tico\Tico.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Tico.exe falhou no auto-teste (código $($p.ExitCode))" }
+          if (-not (Test-Path "$env:TICO_HOME\memoria.sqlite3")) { throw "Tico.exe não criou a memória" }
+
+      - name: Descobrir a versão
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            $v = python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
+          }
+          "value=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Gerar o instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DAppVersion=${{ steps.version.outputs.value }}" packaging\tico.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup falhou" }
+
+      - name: Versão portátil (zip)
+        shell: pwsh
+        run: Compress-Archive -Path dist\Tico\* -DestinationPath "dist\Tico-${{ steps.version.outputs.value }}-portatil.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tico-Windows-${{ steps.version.outputs.value }}
+          path: |
+            dist/TicoSetup-*.exe
+            dist/Tico-*-portatil.zip
+
+      - name: Publicar na página de Releases
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" `
+            "dist\TicoSetup-${{ steps.version.outputs.value }}.exe" `
+            "dist\Tico-${{ steps.version.outputs.value }}-portatil.zip" `
+            --title "Tico ${{ steps.version.outputs.value }}" --generate-notes
