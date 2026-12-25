@@ -3,6 +3,9 @@ name: Instalador
 on:
   push:
     tags: ["v*"]
+  # Também roda quando a versão é criada pela página de Releases do GitHub.
+  release:
+    types: [published]
   pull_request:
     paths:
       - "scripts/**"
@@ -15,6 +18,11 @@ on:
 
 permissions:
   contents: write
+
+# Se a tag e a Release dispararem juntas, uma espera a outra.
+concurrency:
+  group: instalador-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   windows:
@@ -79,7 +87,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" `
-            "dist\TicoSetup-${{ steps.version.outputs.value }}.exe" `
-            "dist\Tico-${{ steps.version.outputs.value }}-portatil.zip" `
-            --title "Tico ${{ steps.version.outputs.value }}" --generate-notes
+          $tag = "${{ github.ref_name }}"
+          $ver = "${{ steps.version.outputs.value }}"
+          $files = @("dist\TicoSetup-$ver.exe", "dist\Tico-$ver-portatil.zip")
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            # A Release já existe (criada pela página do GitHub): só anexa os arquivos.
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --title "Tico $ver" --generate-notes
+          }
