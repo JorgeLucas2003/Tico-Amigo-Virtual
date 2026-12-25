@@ -6,7 +6,7 @@ import time
 from concurrent.futures import Future, ThreadPoolExecutor
 
 from PySide6.QtCore import QPoint, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QCursor, QGuiApplication, QPainter
+from PySide6.QtGui import QAction, QActionGroup, QCursor, QGuiApplication, QPainter
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from .brain import Brain, State
@@ -15,6 +15,7 @@ from .chat_window import ChatWindow
 from .config import Config
 from .memory import Memory, restore_mood, save_mood, welcome_text
 from .memory_dialog import MemoryDialog
+from .presence import read_presence
 from .settings_dialog import SettingsDialog
 from .sprite import BUBBLE_H, SPRITE_H, SPRITE_W, draw_bubble, draw_tico
 from .usage import UsageTracker
@@ -26,6 +27,17 @@ CURIOUS_RADIUS = 120
 DRAG_THRESHOLD = 5
 # Tamanho máximo da fala no balãozinho (o resto aparece na caixa de conversa).
 BUBBLE_MAX_CHARS = 24
+# Opções dos lembretes no menu, em minutos (0 = desligado).
+BREAK_OPTIONS = (0, 1, 25, 50, 90)
+WATER_OPTIONS = (0, 1, 30, 60, 120)
+
+
+def interval_label(minutes: int) -> str:
+    if minutes == 0:
+        return "Desligado"
+    if minutes == 1:
+        return "A cada 1 minuto (para testar)"
+    return f"A cada {minutes} minutos"
 
 
 def short(text: str, limit: int = BUBBLE_MAX_CHARS) -> str:
@@ -55,6 +67,9 @@ class TicoWindow(QWidget):
         min_x, max_x, floor_y = self._screen_bounds()
         self.brain = brain or Brain(min_x=min_x, max_x=max_x, floor_y=floor_y)
         self.config = config or Config.load()
+        self.brain.companion.set_break(self.config.break_minutes)
+        self.brain.companion.set_water(self.config.water_minutes)
+        self.brain.set_do_not_disturb(self.config.do_not_disturb)
         self.usage = UsageTracker.load()
         self.memory = self._open_memory()
         self.away_seconds = (
@@ -77,6 +92,11 @@ class TicoWindow(QWidget):
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
         self._timer.start(1000 // FPS)
+
+        # Lembretes e "sumiu e voltou": basta olhar uma vez por segundo.
+        self._presence_timer = QTimer(self)
+        self._presence_timer.timeout.connect(self._observe)
+        self._presence_timer.start(1000)
 
         # Salva o humor de tempos em tempos (e ao sair).
         self._save_timer = QTimer(self)
@@ -104,10 +124,14 @@ class TicoWindow(QWidget):
             self.chat_window.place_above(self.pos(), self.width())
         self.update()
 
+    def _observe(self) -> None:
+        self.brain.observe(time.monotonic(), read_presence())
+
     def mood_text(self) -> str:
         m = self.brain.mood
+        quiet = "Não perturbe ligado\n" if self.config.do_not_disturb else ""
         return (
-            f"Tico está {self.brain.state.value}\n"
+            f"Tico está {self.brain.state.value}\n{quiet}"
             f"Energia: {m.energy:.0%}  Fome: {m.hunger:.0%}\n"
             f"Felicidade: {m.happiness:.0%}  Irritação: {m.annoyance:.0%}\n"
             f"{self.usage.summary()}"
@@ -220,6 +244,33 @@ class TicoWindow(QWidget):
             speech="Agora eu sei falar!" if self.chat.online else "Fico offline, então.",
         )
 
+    # ---------------------------------------------------------- lembretes
+    def set_break_minutes(self, minutes: int) -> None:
+        self.config.break_minutes = minutes
+        self.brain.companion.set_break(minutes)
+        self.config.save()
+
+    def set_water_minutes(self, minutes: int) -> None:
+        self.config.water_minutes = minutes
+        self.brain.companion.set_water(minutes)
+        self.config.save()
+
+    def set_do_not_disturb(self, on: bool) -> None:
+        self.config.do_not_disturb = on
+        self.brain.set_do_not_disturb(on)
+        self.config.save()
+
+    def _add_interval_menu(self, menu: QMenu, title: str, options, current: int, choose) -> None:
+        submenu = menu.addMenu(title)
+        group = QActionGroup(submenu)
+        # Um valor escrito à mão no config.json também aparece na lista.
+        for minutes in sorted({*options, current}):
+            action = submenu.addAction(interval_label(minutes))
+            action.setCheckable(True)
+            action.setChecked(minutes == current)
+            action.triggered.connect(lambda _checked=False, m=minutes: choose(m))
+            group.addAction(action)
+
     def quit(self) -> None:
         self.save_mood()
         self._executor.shutdown(wait=False, cancel_futures=True)
@@ -270,6 +321,9 @@ class TicoWindow(QWidget):
             self.open_chat()
 
     def contextMenuEvent(self, event) -> None:  # noqa: N802
+        self.build_menu().exec(event.globalPos())
+
+    def build_menu(self) -> QMenu:
         menu = QMenu(self)
         sleep = QAction("Dormir", menu)
         sleep.triggered.connect(self.brain.sleep)
@@ -287,6 +341,26 @@ class TicoWindow(QWidget):
         menu.addAction(feed)
         menu.addAction(wake if self.brain.state is State.SLEEP else sleep)
         menu.addSeparator()
+        self._add_interval_menu(
+            menu,
+            "Lembrar de pausa ☕",
+            BREAK_OPTIONS,
+            self.config.break_minutes,
+            self.set_break_minutes,
+        )
+        self._add_interval_menu(
+            menu,
+            "Lembrar de água 💧",
+            WATER_OPTIONS,
+            self.config.water_minutes,
+            self.set_water_minutes,
+        )
+        quiet = QAction("Não perturbe 🤫", menu)
+        quiet.setCheckable(True)
+        quiet.setChecked(self.config.do_not_disturb)
+        quiet.triggered.connect(self.set_do_not_disturb)
+        menu.addAction(quiet)
+        menu.addSeparator()
         spent = QAction(self.usage.summary(), menu)
         spent.setEnabled(False)
         menu.addAction(spent)
@@ -295,4 +369,4 @@ class TicoWindow(QWidget):
         memory.triggered.connect(self.show_memory)
         menu.addAction(memory)
         menu.addAction(quit_)
-        menu.exec(event.globalPos())
+        return menu

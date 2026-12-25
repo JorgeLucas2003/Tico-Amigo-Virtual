@@ -160,3 +160,56 @@ def test_self_test_flag(app, tmp_path, monkeypatch) -> None:
     assert _self_test(app, w) == 0
     w.memory.close()
     w.close()
+
+
+def test_menu_changes_and_saves_the_reminders(app, tmp_path, monkeypatch) -> None:
+    from tico.config import Config
+
+    monkeypatch.setenv("TICO_HOME", str(tmp_path))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    w = TicoWindow()
+    menu = w.build_menu()
+    items = {a.text(): a for a in menu.actions()}
+    pause = {a.text(): a for a in items["Lembrar de pausa ☕"].menu().actions()}
+    water = {a.text(): a for a in items["Lembrar de água 💧"].menu().actions()}
+    assert pause["A cada 50 minutos"].isChecked()
+    assert water["A cada 60 minutos"].isChecked()
+
+    pause["A cada 1 minuto (para testar)"].trigger()
+    water["Desligado"].trigger()
+    items["Não perturbe 🤫"].trigger()
+    companion = w.brain.companion
+    assert (companion.break_minutes, companion.water_minutes) == (1, 0)
+    assert companion.do_not_disturb
+    assert "Não perturbe" in w.mood_text()
+    saved = Config.load()
+    assert (saved.break_minutes, saved.water_minutes, saved.do_not_disturb) == (1, 0, True)
+    w.memory.close()
+    w.close()
+
+    w2 = TicoWindow()  # continua valendo quando ele abre de novo
+    assert w2.brain.companion.break_minutes == 1
+    assert w2.brain.quiet
+    w2.memory.close()
+    w2.close()
+
+
+def test_reminders_never_call_the_ai(app, tmp_path, monkeypatch) -> None:
+    from tico import window
+    from tico.companion import Presence
+
+    monkeypatch.setenv("TICO_HOME", str(tmp_path))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    w = TicoWindow()
+    w.set_break_minutes(1)
+    monkeypatch.setattr(w.chat, "reply", lambda *a: pytest.fail("chamou a IA"))
+    clock = [0.0]
+    monkeypatch.setattr(window.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(window, "read_presence", Presence)
+    for _ in range(61):
+        w._observe()
+        clock[0] += 1
+    assert w.brain.speech
+    assert w.usage.total_messages == 0
+    w.memory.close()
+    w.close()

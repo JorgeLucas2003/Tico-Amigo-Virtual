@@ -36,6 +36,7 @@ def _self_test(app, tico) -> int:
     for _ in range(10):
         tico._tick()
         app.processEvents()
+    tico._observe()  # no Windows, confere as consultas de tempo parado
     build_chat(Config(provider="ollama"))
     tico.quit()
     print("Tico OK")

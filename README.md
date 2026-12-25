@@ -49,7 +49,7 @@ Qualquer pessoa poderá acompanhar sua evolução, estudar seu funcionamento, su
 
 ## 🚧 Status do projeto
 
-**v0.7 — o Tico tem instalador para Windows!**
+**v0.8 — o Tico cuida de você!**
 
 ![Os humores do Tico](docs/estados.png)
 
@@ -64,9 +64,30 @@ O que já funciona:
 - Passe o mouse por cima para ver o humor dele (energia, fome, felicidade, irritação).
 - **Conversa com IA:** clique duas vezes no Tico (ou botão direito → Conversar 💬) e escreva. Ele responde com a personalidade e o humor do momento, e a emoção da resposta aparece na animação (fica feliz, pula, resmunga...).
 - **Memória:** o Tico lembra do que você conta sobre você (nome, gostos, bichos...), guarda as conversas e continua com o mesmo humor quando você abre ele de novo. Se ficou dias fechado, ele sente saudade (e fome!).
-- Botão direito: menu com Conversar 💬, Dar queijo 🧀, Dormir/Acordar, Configurar IA…, Memória do Tico… e Sair.
+- **Companheiro:** ele lembra você de fazer pausa e beber água, percebe quando você some e volta, e fica quietinho no "não perturbe". [Veja como funciona](#-lembretes-e-não-perturbe).
+- Botão direito: menu com Conversar 💬, Dar queijo 🧀, Dormir/Acordar, lembretes, Não perturbe 🤫, Configurar IA…, Memória do Tico… e Sair.
 
 ![Conversando com o Tico](docs/conversa.png)
+
+## ☕ Lembretes e não perturbe
+
+Tudo aqui usa frases prontas: **não chama a IA e não gasta nada**. As opções ficam no botão direito:
+
+- **Lembrar de pausa ☕:** a cada 50 minutos de uso, por padrão. Se você sair por 5 minutos, ele entende que você já descansou e recomeça a contar.
+- **Lembrar de água 💧:** a cada 60 minutos de uso, por padrão. Se os dois lembretes estiverem perto um do outro, ele junta em um só.
+- **Não perturbe 🤫:** ele para de andar e não puxa assunto nem lembra de nada até você desligar. Clicar nele e conversar continuam funcionando.
+
+Nos dois lembretes dá para trocar o intervalo ou escolher "Desligado". A opção de 1 minuto serve para testar.
+
+![Lembretes, cochilo, boas-vindas e o menu](docs/lembretes.png)
+
+**Sumiu e voltou:** depois de 5 minutos sem você mexer no mouse ou teclado, ele tira um cochilo. Quando você volta, ele te recebe.
+
+**Tela cheia:** durante jogo, vídeo ou apresentação em tela cheia ele fica quieto. Se um lembrete vencer nessa hora, ele espera você sair da tela cheia.
+
+**Privacidade:** o Tico só pergunta ao Windows *há quanto tempo* você não mexe no mouse ou teclado e *se* há algo em tela cheia. Ele nunca vê o que você digita, onde clica ou o que está na tela, e não guarda nem envia essa informação.
+
+No Mac e no Linux os lembretes contam o tempo com o Tico aberto; perceber ausência e tela cheia só funciona no Windows por enquanto.
 
 ## 🧠 Memória e privacidade
 
@@ -144,12 +165,12 @@ Para rodar os testes: `pytest`. Para checar o estilo do código: `ruff check . &
 
 ### Gerar o instalador
 
-O instalador é gerado sozinho pelo GitHub Actions (`.github/workflows/build.yml`): em todo PR que mexe no empacotamento ele gera e testa o `Tico.exe`, e quando uma tag `v*` é criada (por exemplo `v0.7.0`) ele publica o instalador na página de Releases. Para gerar na sua máquina:
+O instalador é gerado sozinho pelo GitHub Actions (`.github/workflows/build.yml`): em todo PR que mexe no empacotamento ele gera e testa o `Tico.exe`, e quando uma tag `v*` é criada (por exemplo `v0.8.0`) ele publica o instalador na página de Releases. Para gerar na sua máquina:
 
 ```bash
 pip install -e ".[build]"
 python scripts/build.py          # cria dist/Tico/
-iscc /DAppVersion=0.7.0 packaging\tico.iss   # (Windows, com Inno Setup) cria dist/TicoSetup-0.7.0.exe
+iscc /DAppVersion=0.8.0 packaging\tico.iss   # (Windows, com Inno Setup) cria dist/TicoSetup-0.8.0.exe
 ```
 
 ## 🗂️ Estrutura do código
@@ -157,6 +178,8 @@ iscc /DAppVersion=0.7.0 packaging\tico.iss   # (Windows, com Inno Setup) cria di
 ```
 src/tico/
 ├── brain.py     # cérebro: estados, humor e movimento (Python puro, testável)
+├── companion.py # lembretes e "sumiu e voltou" (Python puro, testável)
+├── presence.py  # pergunta ao Windows há quanto tempo você não mexe no PC
 ├── sprite.py    # desenho do ratinho e do balão de fala (QPainter)
 ├── window.py    # janela transparente, mouse e loop de animação (PySide6)
 ├── chat.py      # conversa com a IA (Python puro, testável com cliente falso)
