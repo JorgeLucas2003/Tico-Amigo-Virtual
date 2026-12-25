@@ -1,7 +1,7 @@
 ; Instalador do Tico para Windows (Inno Setup 6).
 ; Gerado pelo GitHub Actions; para gerar na mão:
 ;   python scripts/build.py
-;   iscc /DAppVersion=0.7.0 packaging\tico.iss
+;   iscc /DAppVersion=0.8.0 packaging\tico.iss
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"

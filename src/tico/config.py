@@ -1,7 +1,8 @@
 """Configurações locais do Tico (ficam só no computador do usuário).
 
 O arquivo fica em ``~/.tico/config.json``. Hoje ele guarda a chave de API,
-o modelo de IA usado na conversa e o limite de gasto diário. Nada aqui é enviado para lugar nenhum.
+o modelo de IA usado na conversa, o limite de gasto diário e os
+lembretes. Nada aqui é enviado para lugar nenhum.
 """
 
 from __future__ import annotations
@@ -37,6 +38,9 @@ class Config:
     user_name: str = ""
     daily_limit_usd: float = DEFAULT_DAILY_LIMIT_USD
     memory_enabled: bool = True  # o Tico lembra das conversas
+    break_minutes: int = 50  # lembrete de pausa (0 = desligado)
+    water_minutes: int = 60  # lembrete de água (0 = desligado)
+    do_not_disturb: bool = False
 
     @classmethod
     def load(cls) -> Config:

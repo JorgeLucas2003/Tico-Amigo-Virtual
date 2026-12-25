@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 
+from .companion import Companion, Event, Presence
+
 
 class State(Enum):
     IDLE = "parado"
@@ -96,6 +98,18 @@ PHRASES: dict[State, list[str]] = {
 HUNGRY_PHRASES = ["Tô com fome...", "Cadê o queijo?", "Minha barriga roncou!"]
 GRUMPY_PHRASES = ["Me deixa...", "Hmpf.", "Agora não!"]
 
+# Frases do lado companheiro (prontas, sem IA). Curtas para caber no balão.
+EVENT_PHRASES: dict[Event, list[str]] = {
+    Event.BREAK: ["Hora da pausa!", "Bora esticar?", "Pausinha?"],
+    Event.WATER: ["Hora da água!", "Bebe uma água!", "Glub glub?"],
+    Event.BREAK_AND_WATER: ["Pausa e água!"],
+    Event.RETURNED: ["Você voltou!", "Oba, voltou!", "Oi de novo!"],
+}
+LONG_ABSENCE_SECONDS = 2 * 3600
+MISSED_YOU_PHRASES = ["Senti saudade!", "Que demora!"]
+# Lembretes ficam mais tempo no balão que as falas comuns.
+REMINDER_SECONDS = 12.0
+
 # Quanto tempo (segundos) cada estado dura: (mínimo, máximo).
 DURATIONS: dict[State, tuple[float, float]] = {
     State.IDLE: (2.0, 5.0),
@@ -142,9 +156,12 @@ class Brain:
     mood: Mood = field(default_factory=Mood)
     speech: str | None = None
     stay_still: bool = False  # ex.: enquanto conversa, ele não sai andando
+    companion: Companion = field(default_factory=Companion)
+    quiet: bool = False  # "não perturbe" ou tela cheia: não anda nem puxa papo
 
     _timer: float = 0.0
     _speech_timer: float = 0.0
+    _reminding: bool = False  # há um lembrete no balão: não falar por cima
     _recent_clicks: list[float] = field(default_factory=list)
     _clock: float = 0.0
     _vy: float = 0.0
@@ -182,6 +199,22 @@ class Brain:
         self._timer -= dt
         if self._timer <= 0:
             self._finish_current()
+
+    def observe(self, now: float, presence: Presence) -> Event | None:
+        """Recebe a presença da pessoa (1 vez por segundo) e reage a ela."""
+        event = self.companion.observe(now, presence)
+        self._set_quiet(self.companion.do_not_disturb or presence.fullscreen)
+        if event is Event.LEFT:
+            self.sleep()
+        elif event is Event.RETURNED:
+            self._welcome_back()
+        elif event is not None:
+            self._remind(self.rng.choice(EVENT_PHRASES[event]))
+        return event
+
+    def set_do_not_disturb(self, on: bool) -> None:
+        self.companion.do_not_disturb = on
+        self._set_quiet(on)
 
     def on_click(self) -> None:
         """O usuário clicou no Tico."""
@@ -243,8 +276,10 @@ class Brain:
 
     def on_cursor_near(self) -> None:
         """O cursor do mouse chegou perto: o Tico fica curioso."""
+        if self.quiet:
+            return
         if self.state in (State.IDLE, State.WALK) and self.rng.random() < 0.5:
-            self._enter(State.CURIOUS)
+            self._enter(State.CURIOUS, auto=True)
 
     def express(self, state: State, speech: str | None = None) -> None:
         """Mostra uma emoção vinda de fora (ex.: da conversa com a IA)."""
@@ -278,9 +313,33 @@ class Brain:
     def say(self, text: str, seconds: float = 2.5) -> None:
         self.speech = text
         self._speech_timer = seconds
+        self._reminding = False
 
     # ------------------------------------------------------------- interno
-    def _enter(self, state: State, speech: str | None = None) -> None:
+    def _set_quiet(self, on: bool) -> None:
+        if on and not self.quiet:
+            self.speech = None
+            self._reminding = False
+            if self.state is State.WALK:
+                self._enter(State.IDLE)
+        self.quiet = on
+
+    def _welcome_back(self) -> None:
+        long = self.companion.last_absence >= LONG_ABSENCE_SECONDS
+        phrases = MISSED_YOU_PHRASES if long else EVENT_PHRASES[Event.RETURNED]
+        self.mood.happiness += 0.1
+        self.mood.clamp()
+        self._remind(self.rng.choice(phrases), seconds=5.0)
+
+    def _remind(self, text: str, seconds: float = REMINDER_SECONDS) -> None:
+        if self.state not in AIRBORNE:
+            self._enter(State.HAPPY, speech=text)
+        self.say(text, seconds)
+        self._reminding = True
+
+    def _enter(self, state: State, speech: str | None = None, auto: bool = False) -> None:
+        """Muda de estado. ``auto`` = decisão dele, não resposta a uma ação sua:
+        nesse caso ele não fala por cima de um lembrete nem no modo quieto."""
         self.state = state
         low, high = DURATIONS[state]
         self._timer = self.rng.uniform(low, high)
@@ -291,6 +350,8 @@ class Brain:
             self._vy = -self.jump_speed
         if speech is None and state in PHRASES:
             speech = self.rng.choice(PHRASES[state])
+        if auto and (self.quiet or self._reminding):
+            return
         if speech:
             self.say(speech)
 
@@ -300,7 +361,7 @@ class Brain:
                 # Continua dormindo até recuperar a energia.
                 self._timer = 3.0
                 return
-            self._enter(State.STRETCH)  # sempre se espreguiça ao acordar
+            self._enter(State.STRETCH, auto=True)  # sempre se espreguiça ao acordar
             return
         if self.state is State.EAT:
             self.mood.hunger = 0.0
@@ -324,11 +385,13 @@ class Brain:
             State.STRETCH: 0.3 * tiredness,
             State.SLEEP: 3.0 * max(0.0, tiredness - 0.5) * (2.0 if night else 1.0),
         }
+        if self.quiet:
+            weights[State.WALK] = weights[State.JUMP] = 0.0
         return weights
 
     def _choose_next(self) -> None:
         if self.mood.energy < 0.15:
-            self._enter(State.SLEEP)
+            self._enter(State.SLEEP, auto=True)
             return
         weights = self._weights()
         states = list(weights)
@@ -337,7 +400,7 @@ class Brain:
         speech = None
         if self.mood.hunger > 0.7 and choice is not State.EAT and self.rng.random() < 0.4:
             speech = self.rng.choice(HUNGRY_PHRASES)
-        self._enter(choice, speech=speech)
+        self._enter(choice, speech=speech, auto=True)
 
     def _walk(self, dt: float) -> None:
         if self.stay_still:
@@ -354,7 +417,7 @@ class Brain:
         if self.y >= self.floor_y:
             self.y, self._vy = self.floor_y, 0.0
             landed_from_jump = self.state is State.JUMP
-            self._enter(State.IDLE, speech=None if landed_from_jump else "Ufa!")
+            self._enter(State.IDLE, speech=None if landed_from_jump else "Ufa!", auto=True)
 
     def _update_mood(self, dt: float) -> None:
         m = self.mood
@@ -381,3 +444,4 @@ class Brain:
         self._speech_timer -= dt
         if self._speech_timer <= 0:
             self.speech = None
+            self._reminding = False
